@@ -255,3 +255,6 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+
+# Source register required by V0132 (five public notices, no market data)
+!/Research/PROJECT_ALPHA_CORPORATE_ACTIONS_EVIDENCE_REGISTER_V0132/evidence/primary_source_event_evidence_v0132.csv

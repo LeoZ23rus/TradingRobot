@@ -43,3 +43,8 @@ if ($LASTEXITCODE -ne 0) { throw "v0132 tests failed." }
 - CORE39 corporate-action completeness remains UNKNOWN.
 
 The source market data and trading engine are untouched.
+
+The tracked five-row register was reconstructed from the V0128 source
+(`SPLIT_ACTIONS`, `PROJECT_ALPHA_MASTER.md`) and the V0132 changelog.
+Confirmation status is inherited from that research. The blank registrar
+dates are unknown. No price adjustments are authorized by this register.
