@@ -63,3 +63,9 @@ Not approved for live trading.
 ## License
 
 Proprietary software. All rights reserved.
+
+### Daily portfolio research
+
+[Run the V0134 daily portfolio lab](Research/PROJECT_ALPHA_DAILY_PORTFOLIO_V0134/README.md)
+on the local V0131 CSV or separate public archives. Includes turnover costs,
+annual walk-forward selection and market data diagnostics. Research only.
