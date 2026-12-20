@@ -1,0 +1,86 @@
+{
+  "module": "CORE39_VOLATILITY_BREAKOUT_RESEARCH",
+  "version": "0.2.0",
+  "status": "RESEARCH_ONLY",
+  "generated_at_utc": "2026-12-01T11:49:15.396887+00:00",
+  "input_file": "core39_m5_indicators_observed_and_strict_v08.csv",
+  "input_sha256_before": "af014184d7fce853f4a264c2cbbdf5209353c60cd390c6d45fe405ba65fba5ad",
+  "input_sha256_after": "af014184d7fce853f4a264c2cbbdf5209353c60cd390c6d45fe405ba65fba5ad",
+  "input_hash_unchanged": true,
+  "source_rows": 590081,
+  "strict_main_ready_rows": 279747,
+  "symbols": 39,
+  "trading_dates": 63,
+  "date_min": "2026-08-25",
+  "date_max": "2026-11-20",
+  "frozen_parameters": {
+    "lookback_bars": 48,
+    "volume_threshold": 1.0,
+    "horizon_bars": 12,
+    "round_trip_cost_bps": 5.0,
+    "atr_compression_percentile": 0.3,
+    "atr_rolling_window": 252,
+    "atr_min_periods": 60,
+    "volume_median_lookback": 20
+  },
+  "portfolio_scenarios": {
+    "starting_capital_rub": 1000000.0,
+    "position_limits": [
+      3,
+      5,
+      8
+    ],
+    "slot_notional": "starting capital / position limit; capped by available cash; no leverage"
+  },
+  "candidate_signals": 1248,
+  "fills_by_position_limit": {
+    "3": 470,
+    "5": 586,
+    "8": 668
+  },
+  "leave_one_symbol_runs": 117,
+  "leave_one_day_runs": 189,
+  "v01_cap5_reproduction": {
+    "v01_fills": 586,
+    "v02_cap5_fills": 586,
+    "join_both": 586,
+    "only_v02": 0,
+    "only_v01": 0,
+    "entry_price_max_abs_diff": 0.0,
+    "exit_price_max_abs_diff": 0.0,
+    "notional_max_abs_diff": 2.9103830456733704e-11,
+    "gross_return_pct_max_abs_diff": 4.440892098500626e-16,
+    "net_return_pct_max_abs_diff": 8.881784197001252e-16,
+    "gross_pnl_max_abs_diff": 9.094947017729282e-13,
+    "net_pnl_max_abs_diff": 1.8189894035458565e-12,
+    "breakout_strength_max_abs_diff": 4.440892098500626e-16,
+    "volume_ratio_max_abs_diff": 7.105427357601002e-15,
+    "atr_pct_at_signal_max_abs_diff": 0.0,
+    "daily_rows_v01": 63,
+    "daily_rows_v02": 63,
+    "daily_join_both": 63,
+    "daily_equity_max_abs_diff": 5.820766091346741e-10
+  },
+  "qa_status": "PASS",
+  "execution_convention": "Entries processed before closes at same timestamp; a position exiting at that timestamp still occupies a slot for that timestamp.",
+  "limitations": [
+    "63-session sample only; not an untouched holdout",
+    "5 bps is a fixed sensitivity assumption, not a confirmed broker tariff",
+    "no spread, slippage, market impact, lot-size rounding or partial-fill model",
+    "strict weekday-main continuous complete M5 stream only",
+    "long-only; no overnight positions",
+    "leave-one-out tests assess sensitivity/concentration, not statistical independence or out-of-sample performance",
+    "position-limit sensitivity uses equal starting-capital slot notional CAPITAL/N"
+  ],
+  "orders_sent": false,
+  "quik_connected": false,
+  "network_access": false,
+  "raw_signal_events_all": 1616,
+  "horizon_eligible_signals": 1248,
+  "event_horizon_status_counts": {
+    "ELIGIBLE_COMPLETE_12_BAR_HORIZON": 1248,
+    "HORIZON_GAP_OR_MISSING_BAR": 337,
+    "ENTRY_NOT_NEXT_5M": 31
+  },
+  "execution_decision_log_rows": 3744
+}

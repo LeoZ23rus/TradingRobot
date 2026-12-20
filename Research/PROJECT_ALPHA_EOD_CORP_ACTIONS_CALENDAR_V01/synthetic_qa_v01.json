@@ -1,0 +1,20 @@
+{
+  "module": "PROJECT_ALPHA_EOD_CORP_ACTIONS_CALENDAR_V01",
+  "status": "LOCAL_STATIC_AND_SYNTHETIC_QA_PASS",
+  "py_compile": "PASS",
+  "synthetic_tests_passed": 5,
+  "synthetic_tests_total": 5,
+  "help_command": "PASS",
+  "live_api_collection": "NOT_RUN_IN_ASSISTANT_ENVIRONMENT",
+  "price_adjustment_applied": false,
+  "quik_connected": false,
+  "orders_sent": false,
+  "checks": [
+    "ISS block parser",
+    "weekend W mapping as candidate only and preserve raw market_date",
+    "candidate session collision flag",
+    "missing calendar remains unknown",
+    "event date parser does not fabricate dates",
+    "anomaly/action date proximity is not treated as causality"
+  ]
+}

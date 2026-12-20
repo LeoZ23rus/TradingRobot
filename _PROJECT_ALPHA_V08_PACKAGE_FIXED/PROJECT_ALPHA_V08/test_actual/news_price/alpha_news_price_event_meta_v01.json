@@ -1,0 +1,95 @@
+{
+  "version": "0.1",
+  "created_at_utc": "2026-11-23T16:02:41+00:00",
+  "news_input": "/mnt/data/alpha_source_review/alpha_news_classified_v054.csv",
+  "news_sha256": "1f81a203b6e57ca1c16d90da242f0f685c49298e7516ef49c502f6d88c64f92c",
+  "m5_dir": "/mnt/data/alpha_source_review/m5",
+  "session_overlay": "/mnt/data/alpha_source_review/alpha_multistock_session_m5_overlay_v02.csv",
+  "session_overlay_sha256": "917b9b3c09dfccbf9393b39a02de433d793b38b14c4a50cf6b5bad98c2b611e1",
+  "m5_symbols_loaded": [
+    "GAZP",
+    "LKOH",
+    "OZON",
+    "SBER",
+    "T"
+  ],
+  "m5_decision_eligible_continuous_bars": {
+    "GAZP": 59167,
+    "LKOH": 57847,
+    "OZON": 53479,
+    "SBER": 59447,
+    "T": 57685
+  },
+  "m5_load_audit": {
+    "session_overlay_rows": 298412,
+    "symbols": {
+      "GAZP": {
+        "source_m5_rows": 59963,
+        "complete_m5_rows": 59167,
+        "decision_eligible_continuous_rows": 59167,
+        "excluded_from_event_study": 796
+      },
+      "LKOH": {
+        "source_m5_rows": 59927,
+        "complete_m5_rows": 57847,
+        "decision_eligible_continuous_rows": 57847,
+        "excluded_from_event_study": 2080
+      },
+      "OZON": {
+        "source_m5_rows": 59698,
+        "complete_m5_rows": 53479,
+        "decision_eligible_continuous_rows": 53479,
+        "excluded_from_event_study": 6219
+      },
+      "SBER": {
+        "source_m5_rows": 59963,
+        "complete_m5_rows": 59447,
+        "decision_eligible_continuous_rows": 59447,
+        "excluded_from_event_study": 516
+      },
+      "T": {
+        "source_m5_rows": 58861,
+        "complete_m5_rows": 57685,
+        "decision_eligible_continuous_rows": 57685,
+        "excluded_from_event_study": 1176
+      }
+    }
+  },
+  "news_rows": 1201,
+  "unique_event_ids": 1201,
+  "mapping_audit_rows": 1261,
+  "mapped_event_symbol_pairs": 78,
+  "symbols_without_m5": 84,
+  "events_without_forward_bar": 0,
+  "not_mapped_events": 1099,
+  "reaction_rows": 390,
+  "valid_reaction_rows": 390,
+  "event_categories_market_wide": [
+    "CENTRAL_BANK",
+    "MACROECONOMIC_STATISTICS"
+  ],
+  "market_wide_gate": "MACRO_STATISTICS_TERM_OR_STEM; CENTRAL_BANK_POLICY_DECISION plus headline prefix “Банк России принял”; unresolved MARKET_SHOCK and REGULATORY notices are not broadcast to all stocks",
+  "horizons_bars": [
+    1,
+    3,
+    6,
+    12,
+    24
+  ],
+  "time_rules": {
+    "news_timestamp": "parse aware ISO-8601 offset then convert to Europe/Moscow",
+    "m5_timestamp": "naive timestamps interpreted as Europe/Moscow",
+    "entry": "OPEN of first complete M5 bar whose start is >= published_at",
+    "peer_benchmark": "median return of other loaded symbols at exact same entry/exit timestamps; requires >=2 peers"
+  },
+  "sentiment_polarity_available": false,
+  "causal_claim": false,
+  "input_modified": false,
+  "orders_sent": false,
+  "outputs": [
+    "alpha_news_price_event_reactions_v01.csv",
+    "alpha_news_price_event_summary_v01.csv",
+    "alpha_news_price_event_mapping_audit_v01.csv",
+    "alpha_news_price_event_correlations_v01.csv"
+  ]
+}

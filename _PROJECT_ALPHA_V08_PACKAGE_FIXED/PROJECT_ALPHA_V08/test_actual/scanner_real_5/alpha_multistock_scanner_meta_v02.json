@@ -1,0 +1,35 @@
+{
+  "module": "PROJECT_ALPHA_DYNAMIC_MULTISTOCK_SCANNER",
+  "version": "0.2",
+  "date_key": "20260824_20261121",
+  "mode": "LOCAL_READ_ONLY_NO_NETWORK_NO_QUIK_NO_ORDERS",
+  "universe_mode": "DYNAMIC_SYMBOLS_FROM_RANKED_WATCHLIST_OR_EXPLICIT_LIST",
+  "symbols": [
+    "GAZP",
+    "LKOH",
+    "SBER",
+    "OZON",
+    "T"
+  ],
+  "symbol_count": 5,
+  "input": "/mnt/data/PROJECT_ALPHA_V08/test_actual/scanner_input_existing_v01.csv",
+  "outputs": {
+    "history": "/mnt/data/PROJECT_ALPHA_V08/test_actual/scanner_real_5/alpha_multistock_scanner_history_v02.csv",
+    "latest": "/mnt/data/PROJECT_ALPHA_V08/test_actual/scanner_real_5/alpha_multistock_scanner_latest_v02.csv",
+    "summary": "/mnt/data/PROJECT_ALPHA_V08/test_actual/scanner_real_5/alpha_multistock_scanner_summary_v02.csv",
+    "report": "/mnt/data/PROJECT_ALPHA_V08/test_actual/scanner_real_5/PROJECT_ALPHA_DYNAMIC_MULTISTOCK_SCANNER_V02.md"
+  },
+  "scoring": {
+    "rolling_atr_window": 252,
+    "minimum_scanner_history": 252,
+    "long_watch_threshold": 70,
+    "downside_watch_threshold": 70,
+    "minimum_score_separation": 15,
+    "score_maximum": 100
+  },
+  "source_rows": 76909,
+  "scanner_ready_rows": 73714,
+  "latest_source_reference_datetime": "2026-11-21 18:25:00",
+  "trade_approval": false,
+  "orders_sent": false
+}

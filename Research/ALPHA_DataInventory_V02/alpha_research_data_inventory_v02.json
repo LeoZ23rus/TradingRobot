@@ -1,0 +1,10 @@
+{
+  "status": "COMPLETED",
+  "root": "C:\\New\\TradingRobot\\TradingRobotData",
+  "csv_files": 400,
+  "deep_scanned": 118,
+  "errors": 0,
+  "metadata_only": 279,
+  "output_csv": "C:\\New\\TradingRobot\\Research\\ALPHA_DataInventory_v02\\alpha_research_data_inventory_v02.csv",
+  "output_report": "C:\\New\\TradingRobot\\Research\\ALPHA_DataInventory_v02\\PROJECT_ALPHA_DATA_INVENTORY_V02.md"
+}

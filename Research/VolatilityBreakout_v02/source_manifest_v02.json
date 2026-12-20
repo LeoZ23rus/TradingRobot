@@ -1,0 +1,18 @@
+{
+  "input_file": "core39_m5_indicators_observed_and_strict_v08.csv",
+  "input_sha256": "af014184d7fce853f4a264c2cbbdf5209353c60cd390c6d45fe405ba65fba5ad",
+  "input_bytes": 373787850,
+  "reference_v01_fills_sha256": "1f983d6cc455e592e15b99e78bc736c3f34cc6e183cb7e63647f4d61b1b39b62",
+  "reference_v01_daily_sha256": "ef260ef2ee89a7b37ae6ea44fcec63fee1d84b7f1df46140cb238974f89c4bd6",
+  "v02_version": "0.2.0",
+  "generated_at_utc": "2026-12-01T11:49:15.396887+00:00",
+  "reference_v01_cap5_subset_file": "core39_volatility_breakout_v01_cap5_reference_fills.csv",
+  "reference_v01_cap5_subset_sha256": "64a70463d23c0cd00951bcb4aa5cc3512ae986838686b698786e362e2f198c20",
+  "independent_qa_status": "PASS",
+  "independent_qa_checks": 61,
+  "independent_qa_passed": 61,
+  "raw_signal_events": 1616,
+  "eligible_signal_events": 1248,
+  "leave_one_symbol_runs": 117,
+  "leave_one_day_runs": 189
+}

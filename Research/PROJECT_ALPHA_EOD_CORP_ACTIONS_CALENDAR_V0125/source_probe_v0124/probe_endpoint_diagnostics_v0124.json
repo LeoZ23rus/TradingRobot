@@ -1,0 +1,228 @@
+{
+  "engine": "PROJECT_ALPHA_EOD_CORPORATE_ACTIONS_CALENDAR_V0124_PROBE",
+  "generated_utc": "2026-12-06T16:34:23+00:00",
+  "probe_checks_passed": 2,
+  "probe_checks_total": 4,
+  "status": "PARTIAL_ENDPOINT_RESULTS_REVIEW_REQUIRED",
+  "price_adjustment_applied": false,
+  "quik_connected": false,
+  "orders_sent": false,
+  "results": [
+    {
+      "endpoint": "stock_calendar",
+      "status": "PUBLIC_ROUTE_UNAVAILABLE_APIM_AUTH_REQUIRED",
+      "detail": {
+        "http_status": 200,
+        "content_type": "text/html",
+        "root_type": "NON_JSON_CONTENT",
+        "blocks": [],
+        "error": "NON_JSON_CONTENT_TYPE: text/html",
+        "url": "https://iss.moex.com/iss/calendars/stock.json?show_all_days=1&iss.only=off_days&from=2025-03-01&till=2025-03-03&start=0&limit=1000&iss.meta=off",
+        "route": "https://iss.moex.com/iss/calendars/stock.json",
+        "apim": {
+          "status": "AUTH_REQUIRED",
+          "token_configured": false,
+          "required_action": "Only use MOEX_APIM_TOKEN if you hold an authorized MOEX AlgoPack token."
+        }
+      }
+    },
+    {
+      "endpoint": "splits",
+      "status": "PASS",
+      "detail": {
+        "http_status": 200,
+        "content_type": "application/json; charset=utf-8",
+        "root_type": "dict",
+        "blocks": [
+          "splits"
+        ],
+        "error": null,
+        "rows": 1,
+        "columns": [
+          "tradedate",
+          "secid",
+          "before",
+          "after"
+        ],
+        "known_event_match": true,
+        "sample_records": [
+          {
+            "tradedate": "2024-04-08",
+            "secid": "GMKN",
+            "before": 1,
+            "after": 100
+          }
+        ]
+      }
+    },
+    {
+      "endpoint": "dividends",
+      "status": "MOEX_ISS_NO_ROWS_FINAM_TOKEN_REQUIRED",
+      "moex_iss_audit": {
+        "source": "MOEX_ISS_DIVIDENDS",
+        "symbol": "SBER",
+        "status": "NO_ROWS_FOR_DISCOVERED_SECIDS",
+        "rows": 0,
+        "isin": "RU0009029540",
+        "candidate_secids": "SBER,RU0009029540,SBER-001D,SBER-2007,SBER03",
+        "accepted_secids": "",
+        "schema_status": "NOT_CONFIRMED",
+        "error": "No explicit nonempty dividends block found among current/historical SECIDs discovered by ISIN."
+      },
+      "moex_iss_attempts": [
+        {
+          "stage": "SECURITY_DESCRIPTION_ISIN",
+          "symbol": "SBER",
+          "http_status": 200,
+          "blocks": [
+            "description"
+          ],
+          "isin_found": true,
+          "isin": "RU0009029540",
+          "error": null
+        },
+        {
+          "stage": "SECURITIES_SEARCH_BY_ISIN",
+          "symbol": "SBER",
+          "isin": "RU0009029540",
+          "http_status": 200,
+          "blocks": [
+            "securities"
+          ],
+          "rows": 5,
+          "columns": [
+            "secid",
+            "shortname",
+            "isin"
+          ],
+          "error": null
+        },
+        {
+          "stage": "DIVIDENDS_BY_SECID",
+          "root_symbol": "SBER",
+          "candidate_secid": "SBER",
+          "path": "/securities/SBER/dividends.json",
+          "http_status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "root_type": "dict",
+          "blocks": [
+            "description",
+            "boards"
+          ],
+          "error": null,
+          "url": "https://iss.moex.com/iss/securities/SBER/dividends.json?iss.only=dividends&iss.meta=off",
+          "response_preview": "{\n\"description\": {\n\t\"columns\": [\"name\", \"title\", \"value\", \"type\", \"sort_order\", \"is_hidden\", \"precision\"], \n\t\"data\": [\n\t\t[\"SECID\", \"Код ценной бумаги\", \"SBER\", \"string\", 1, 0, null],\n\t\t[\"ISSUENAME\", \"Наименование ценной бумаги\", \"Акции обыкновенные\","
+        },
+        {
+          "stage": "DIVIDENDS_BY_SECID",
+          "root_symbol": "SBER",
+          "candidate_secid": "RU0009029540",
+          "path": "/securities/RU0009029540/dividends.json",
+          "http_status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "root_type": "dict",
+          "blocks": [
+            "description",
+            "boards"
+          ],
+          "error": null,
+          "url": "https://iss.moex.com/iss/securities/RU0009029540/dividends.json?iss.only=dividends&iss.meta=off",
+          "response_preview": "{\n\"description\": {\n\t\"columns\": [\"name\", \"title\", \"value\", \"type\", \"sort_order\", \"is_hidden\", \"precision\"], \n\t\"data\": [\n\t\t[\"SECID\", \"Код ценной бумаги\", \"RU0009029540\", \"string\", 1, 0, null],\n\t\t[\"ISSUENAME\", \"Наименование ценной бумаги\", \"акции обыкно"
+        },
+        {
+          "stage": "DIVIDENDS_BY_SECID",
+          "root_symbol": "SBER",
+          "candidate_secid": "SBER-001D",
+          "path": "/securities/SBER-001D/dividends.json",
+          "http_status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "root_type": "dict",
+          "blocks": [
+            "description",
+            "boards"
+          ],
+          "error": null,
+          "url": "https://iss.moex.com/iss/securities/SBER-001D/dividends.json?iss.only=dividends&iss.meta=off",
+          "response_preview": "{\n\"description\": {\n\t\"columns\": [\"name\", \"title\", \"value\", \"type\", \"sort_order\", \"is_hidden\", \"precision\"], \n\t\"data\": [\n\t\t[\"SECID\", \"Код ценной бумаги\", \"SBER-001D\", \"string\", 1, 0, null],\n\t\t[\"ISSUENAME\", \"Наименование ценной бумаги\", \"акции обыкновен"
+        },
+        {
+          "stage": "DIVIDENDS_BY_SECID",
+          "root_symbol": "SBER",
+          "candidate_secid": "SBER-2007",
+          "path": "/securities/SBER-2007/dividends.json",
+          "http_status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "root_type": "dict",
+          "blocks": [
+            "description",
+            "boards"
+          ],
+          "error": null,
+          "url": "https://iss.moex.com/iss/securities/SBER-2007/dividends.json?iss.only=dividends&iss.meta=off",
+          "response_preview": "{\n\"description\": {\n\t\"columns\": [\"name\", \"title\", \"value\", \"type\", \"sort_order\", \"is_hidden\", \"precision\"], \n\t\"data\": [\n\t\t[\"SECID\", \"Код ценной бумаги\", \"SBER-2007\", \"string\", 1, 0, null],\n\t\t[\"NAME\", \"Полное наименование\", \"АК Сберегательный банк РФ а"
+        },
+        {
+          "stage": "DIVIDENDS_BY_SECID",
+          "root_symbol": "SBER",
+          "candidate_secid": "SBER03",
+          "path": "/securities/SBER03/dividends.json",
+          "http_status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "root_type": "dict",
+          "blocks": [
+            "description",
+            "boards"
+          ],
+          "error": null,
+          "url": "https://iss.moex.com/iss/securities/SBER03/dividends.json?iss.only=dividends&iss.meta=off",
+          "response_preview": "{\n\"description\": {\n\t\"columns\": [\"name\", \"title\", \"value\", \"type\", \"sort_order\", \"is_hidden\", \"precision\"], \n\t\"data\": [\n\t\t[\"SECID\", \"Код ценной бумаги\", \"SBER03\", \"string\", 1, 0, null],\n\t\t[\"NAME\", \"Полное наименование\", \"Сбербанк России ОАО ао\", \"stri"
+        }
+      ],
+      "finam_trade_api_audit": [
+        {
+          "source": "FINAM_TRADE_API_PAST_DIVIDENDS",
+          "symbol": "SBER",
+          "status": "AUTH_REQUIRED_TOKEN_NOT_SET",
+          "rows": 0,
+          "error": "Set FINAM_TRADE_API_TOKEN locally if a Finam Trade API key is available.",
+          "http_status": null
+        }
+      ],
+      "finam_trade_api_auth": {
+        "authentication": {
+          "status": "AUTH_REQUIRED_TOKEN_NOT_SET",
+          "detail": "Set FINAM_TRADE_API_TOKEN locally if a Finam Trade API key is available."
+        }
+      },
+      "moex_iss_rows": 0,
+      "finam_trade_api_rows": 0,
+      "interpretation": "Finam date field is preserved as finam_date; not assumed to be ex-date/record-date until provider semantics are verified."
+    },
+    {
+      "endpoint": "changeover",
+      "status": "PASS",
+      "audit": {
+        "source": "MOEX_ISS_CHANGEOVER",
+        "symbol": "",
+        "status": "ROWS_RETURNED_SINGLE_RESPONSE",
+        "rows": 639,
+        "http_status": 200,
+        "passport_marker": "granted",
+        "content_type": "application/json; charset=utf-8",
+        "root_type": "dict",
+        "blocks": "changeover",
+        "request_id": "86e94562c52aeb942e472ec645224d82",
+        "url": "https://iss.moex.com/iss/history/engines/stock/markets/shares/securities/changeover.json?start=0&iss.meta=off",
+        "error": null,
+        "response_preview": "{\n\"changeover\": {\n\t\"columns\": [\"action_date\", \"old_secid\", \"new_secid\"], \n\t\"data\": [\n\t\t[\"2026-07-24\", \"MBGL\", \"MBGL-RM\"],\n\t\t[\"2026-06-30\", \"SKLZ-RM\", \"FIRY-RM\"],\n\t\t[\"2026-03-31\", \"SAVA-RM\", \"FLNA-RM\"],\n\t\t[\"2025-11-10\", \"SPAY\", \"FLOW\"],\n\t\t[\"2025-10-29\", \"SBCS\", \"SAFE\"],\n\t\t[\"2025-10-29\", \"RU000A108157\", \"XXXXXX\"],\n\t\t[\"2025-09-01\", \"SBWS\", \"STME\"],\n\t\t",
+        "pages": 1,
+        "raw_rows_downloaded": 639,
+        "rows_in_requested_date_range": 1,
+        "pagination_policy": "single start=0 response; repeated-page behavior confirmed in v0.1.2.2; no offset loop",
+        "completeness_note": "Endpoint returned 639 rows in observed probe; no independent total/cursor was present in probe diagnostics."
+      },
+      "rows_in_date_range": 1,
+      "sample_match_TCSG_to_T_2024_11_27": true
+    }
+  ]
+}

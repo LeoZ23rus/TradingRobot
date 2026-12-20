@@ -1,0 +1,14 @@
+{
+  "status": "COMPLETED",
+  "symbols_requested": 1,
+  "symbols_with_rows": 1,
+  "symbols_with_errors": 0,
+  "total_candle_rows": 33,
+  "requests": 2,
+  "from_date_requested": "2026-11-01",
+  "till_date_requested": "2026-12-05",
+  "interval": 24,
+  "note": "Returned dates must be checked against access restrictions and actual date range; no strategy analysis is performed.",
+  "candles_csv": "C:\\New\\TradingRobot\\Research\\MOEX_EOD_Probe_v011\\moex_eod_probe_candles_v011.csv",
+  "symbol_audit_csv": "C:\\New\\TradingRobot\\Research\\MOEX_EOD_Probe_v011\\moex_eod_probe_symbol_audit_v011.csv"
+}

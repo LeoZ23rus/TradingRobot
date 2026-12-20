@@ -1,0 +1,11 @@
+{
+  "main_self_test": "PASS",
+  "qa_self_test": "PASS",
+  "synthetic_pipeline_fixture_rows": 595852,
+  "synthetic_partial_rows": 84886,
+  "synthetic_complete_rows": 510966,
+  "independent_qa_checks": 28,
+  "independent_qa_failures": 0,
+  "actual_user_m5_dataset_run": "PENDING",
+  "note": "Counts in this fixture are synthetic test values and do not describe the user's actual M5 session partition."
+}

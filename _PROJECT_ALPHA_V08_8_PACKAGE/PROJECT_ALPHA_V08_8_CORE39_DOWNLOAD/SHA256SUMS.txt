@@ -1,0 +1,1 @@
+SHA256 sums are generated for files in this package at build time; verify with Get-FileHash -Algorithm SHA256 if needed.

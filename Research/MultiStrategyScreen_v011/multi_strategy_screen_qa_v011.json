@@ -1,0 +1,201 @@
+{
+  "status": "COMPLETED_WITH_DATASET_RESULTS",
+  "version": "0.1.1",
+  "datasets": [
+    {
+      "dataset_id": "YEAR_5_SYMBOL_SESSION_AWARE",
+      "source_path": "C:\\New\\TradingRobot\\TradingRobotData\\alpha_multistock_history_v01\\20251122_20261121\\coverage_audit_v01\\session_indicators_v02\\alpha_multistock_session_indicators_v02.csv",
+      "source_bytes": 132330347,
+      "encoding": "utf-8-sig",
+      "delimiter": "';'",
+      "rows_raw": 298412,
+      "rows_research_eligible": 135914,
+      "indicator_ready_rows": 135839,
+      "warmup_rows_retained_for_opening_range_and_rolling_features": 75,
+      "symbols": [
+        "GAZP",
+        "LKOH",
+        "OZON",
+        "SBER",
+        "T"
+      ],
+      "symbols_count": 5,
+      "first_datetime": "2025-11-24 09:50:00",
+      "last_datetime": "2026-11-20 18:50:00",
+      "sessions": 1256,
+      "session_phases": [
+        "MAIN_CONTINUOUS_TRADING"
+      ],
+      "phase_permissions": [
+        "MAIN_SESSION_AVAILABLE"
+      ],
+      "strategy_event_counts": [
+        {
+          "strategy_id": "MR_Z20_1P5_H6",
+          "groups": 1256,
+          "events": 3993,
+          "skipped_total": 1581
+        },
+        {
+          "strategy_id": "MR_Z20_2P0_H12",
+          "groups": 1256,
+          "events": 2105,
+          "skipped_total": 1332
+        },
+        {
+          "strategy_id": "MR_Z40_2P0_H12",
+          "groups": 1256,
+          "events": 1201,
+          "skipped_total": 895
+        },
+        {
+          "strategy_id": "TREND_EMA_MOM_H12",
+          "groups": 1256,
+          "events": 3275,
+          "skipped_total": 2482
+        },
+        {
+          "strategy_id": "TREND_EMA_MOM_H24",
+          "groups": 1256,
+          "events": 2136,
+          "skipped_total": 3621
+        },
+        {
+          "strategy_id": "OPEN_RANGE_6_H12",
+          "groups": 1256,
+          "events": 888,
+          "skipped_total": 17
+        },
+        {
+          "strategy_id": "OPEN_RANGE_6_H24",
+          "groups": 1256,
+          "events": 864,
+          "skipped_total": 41
+        }
+      ],
+      "events_total": 14462
+    },
+    {
+      "dataset_id": "CORE39_RECENT_STRICT",
+      "source_path": "C:\\New\\TradingRobot\\TradingRobotData\\alpha_multistock_history_v01\\20260825_20261122\\core39_indicators_engine_v08\\core39_m5_indicators_observed_and_strict_v08.csv",
+      "source_bytes": 373787850,
+      "encoding": "utf-8-sig",
+      "delimiter": "';'",
+      "rows_raw": 590081,
+      "rows_research_eligible": 281658,
+      "indicator_ready_rows": 279747,
+      "warmup_rows_retained_for_opening_range_and_rolling_features": 1911,
+      "symbols": [
+        "AFKS",
+        "AFLT",
+        "ALRS",
+        "CHMF",
+        "FLOT",
+        "GAZP",
+        "GMKN",
+        "HEAD",
+        "IRAO",
+        "LKOH",
+        "MAGN",
+        "MGNT",
+        "MOEX",
+        "MTLR",
+        "MTSS",
+        "NLMK",
+        "NVTK",
+        "OZON",
+        "PHOR",
+        "PLZL",
+        "POSI",
+        "ROSN",
+        "RUAL",
+        "SBER",
+        "SBERP",
+        "SIBN",
+        "SMLT",
+        "SNGS",
+        "SNGSP",
+        "SPBE",
+        "SVCB",
+        "T",
+        "TATN",
+        "TATNP",
+        "TRNFP",
+        "VKCO",
+        "VTBR",
+        "X5",
+        "YDEX"
+      ],
+      "symbols_count": 39,
+      "first_datetime": "2026-08-25 09:00:00",
+      "last_datetime": "2026-11-20 18:50:00",
+      "sessions": 2457,
+      "session_phases": [],
+      "phase_permissions": [],
+      "strategy_event_counts": [
+        {
+          "strategy_id": "MR_Z20_1P5_H6",
+          "groups": 2457,
+          "events": 7719,
+          "skipped_total": 3586
+        },
+        {
+          "strategy_id": "MR_Z20_2P0_H12",
+          "groups": 2457,
+          "events": 3863,
+          "skipped_total": 2972
+        },
+        {
+          "strategy_id": "MR_Z40_2P0_H12",
+          "groups": 2457,
+          "events": 2115,
+          "skipped_total": 1733
+        },
+        {
+          "strategy_id": "TREND_EMA_MOM_H12",
+          "groups": 2457,
+          "events": 6216,
+          "skipped_total": 6431
+        },
+        {
+          "strategy_id": "TREND_EMA_MOM_H24",
+          "groups": 2457,
+          "events": 3720,
+          "skipped_total": 8927
+        },
+        {
+          "strategy_id": "OPEN_RANGE_6_H12",
+          "groups": 2457,
+          "events": 1591,
+          "skipped_total": 246
+        },
+        {
+          "strategy_id": "OPEN_RANGE_6_H24",
+          "groups": 2457,
+          "events": 1451,
+          "skipped_total": 386
+        }
+      ],
+      "events_total": 26675
+    }
+  ],
+  "errors": [],
+  "files_written": [
+    "ALL_DATASETS_by_symbol_cost_v011.csv",
+    "ALL_DATASETS_monthly_v011.csv",
+    "ALL_DATASETS_summary_by_cost_v011.csv",
+    "CORE39_RECENT_STRICT_by_symbol_cost_v011.csv",
+    "CORE39_RECENT_STRICT_events_v011.csv",
+    "CORE39_RECENT_STRICT_monthly_v011.csv",
+    "CORE39_RECENT_STRICT_summary_by_cost_v011.csv",
+    "PATCH_QA_V011.md",
+    "README_MULTI_STRATEGY_SCREEN_V011.md",
+    "YEAR_5_SYMBOL_SESSION_AWARE_by_symbol_cost_v011.csv",
+    "YEAR_5_SYMBOL_SESSION_AWARE_events_v011.csv",
+    "YEAR_5_SYMBOL_SESSION_AWARE_monthly_v011.csv",
+    "YEAR_5_SYMBOL_SESSION_AWARE_summary_by_cost_v011.csv",
+    "alpha_multi_strategy_screen_v011.py",
+    "strategy_registry_v011.json"
+  ],
+  "note": "A run with no successful datasets is not a successful research run."
+}

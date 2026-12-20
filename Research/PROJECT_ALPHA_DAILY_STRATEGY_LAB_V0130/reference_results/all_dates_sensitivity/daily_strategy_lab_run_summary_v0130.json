@@ -1,0 +1,63 @@
+{
+  "package": "PROJECT_ALPHA_DAILY_STRATEGY_LAB_V0130",
+  "version": "0.1.3.1",
+  "status": "COMPLETED_EXPLORATORY_RESEARCH_NOT_TRADE_APPROVED",
+  "input_path": "/mnt/data/PROJECT_ALPHA_DAILY_STRATEGY_LAB_V0130/moex_iss_d1.csv",
+  "input_sha256_before": "8e0f1531aaf99d5ff838cc249942cb4c89b79ccffeee673af3df6b304fe08ce0",
+  "input_sha256_after": "8e0f1531aaf99d5ff838cc249942cb4c89b79ccffeee673af3df6b304fe08ce0",
+  "input_hash_unchanged": true,
+  "source_rows": 149517,
+  "source_symbols": 39,
+  "source_first_date": "2007-01-09",
+  "source_last_date": "2026-12-05",
+  "source_weekend_rows": 5873,
+  "zero_volume_positive_value_rows": 44,
+  "invalid_ohlc_rows_detected": 0,
+  "research_rows_after_filters": 149473,
+  "research_symbols": 39,
+  "research_first_date": "2007-01-09",
+  "research_last_date": "2026-12-05",
+  "weekdays_only": false,
+  "filter_policy": "positive OHLC, positive VOLUME and VALUE, valid OHLC envelope; weekdays only by default",
+  "factors": [
+    "mom_20",
+    "mom_60",
+    "mom_120",
+    "mom_252",
+    "mom_12_1",
+    "vol_adjusted_mom_60",
+    "reversal_5",
+    "reversal_20",
+    "donchian_55",
+    "trend_50_200"
+  ],
+  "forward_horizons_observations": [
+    5,
+    20,
+    60
+  ],
+  "extreme_event_censoring_sensitivity": "parallel EXTREME_EVENT_CENSORED sample; event threshold 50% for absolute close return, open gap, or intraday range; signal lookback and forward outcome windows crossing event days are excluded",
+  "extreme_price_event_rows": 11,
+  "execution_timing": "factor computed after market_date close; hypothetical entry at next observed instrument open; exit at close after H subsequent valid observations",
+  "cross_section_min_symbols": 15,
+  "portfolio_costs": "NOT MODELED; gross forward-return diagnostics only",
+  "price_adjustment_status": "UNKNOWN_RAW_EXCHANGE_CANDLES; no split/dividend/total-return adjustment applied by this module",
+  "universe_status": "CORE39 CURRENT-UNIVERSE SURVIVOR SAMPLE; survivorship and historical membership bias remain",
+  "calendar_status": "weekday-only conservative baseline by default; no authoritative MOEX calendar join",
+  "orders_sent": false,
+  "quik_used": false,
+  "limitations": [
+    "Exploratory cross-sectional predictive study, not a tradable strategy backtest.",
+    "No broker fees, spread, slippage, market impact, lot-size or capacity model.",
+    "No dividend total-return adjustment; source price-adjustment provenance is UNKNOWN.",
+    "No authoritative full corporate-actions adjustment or historical universe membership reconstruction.",
+    "CORE39 survivor universe creates survivorship and selection bias.",
+    "Overlapping forward-return horizons require cautious inference; HAC lag is set to horizon-1.",
+    "Benjamini-Hochberg q-values are exploratory multiple-testing controls, not proof of out-of-sample edge."
+  ],
+  "outputs": [
+    "daily_factor_observations_v0130.csv",
+    "factor_horizon_summary_v0130.csv",
+    "factor_yearly_stability_v0130.csv"
+  ]
+}

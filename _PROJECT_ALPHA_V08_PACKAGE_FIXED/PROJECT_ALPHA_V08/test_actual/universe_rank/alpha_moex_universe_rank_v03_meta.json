@@ -1,0 +1,50 @@
+{
+  "version": "0.3",
+  "created_at_utc": "2026-11-23T15:46:38+00:00",
+  "as_of_date": "2026-11-20",
+  "source_rows": {
+    "market_universe": 531,
+    "instrument_master": 531,
+    "liquidity": 273
+  },
+  "discovered_instruments": 531,
+  "distinct_secids": 531,
+  "equity_tqbr_count": 260,
+  "signal_scan_eligible_count": 83,
+  "signal_scan_watchlist_output_count": 83,
+  "orderbook_subscription_candidate_count": 39,
+  "orderbook_preselected_count": 0,
+  "tier_counts": {
+    "RESEARCH_ONLY_BELOW_LIQUIDITY_FLOOR": 145,
+    "CORE_LIQUIDITY": 39,
+    "NON_EQUITY_OR_UNRESOLVED": 258,
+    "DATA_BUILD_REQUIRED": 17,
+    "EXPANDED_LIQUIDITY": 44,
+    "REVIEW_REQUIRED": 28
+  },
+  "thresholds": {
+    "min_p25_turnover_rub": 10000000.0,
+    "core_p25_turnover_rub": 100000000.0,
+    "min_coverage_pct": 95.0,
+    "min_active_session_pct": 80.0,
+    "max_stale_days": 3,
+    "max_watchlist": 0
+  },
+  "input_sha256": {
+    "universe": "5211eea95c223fe8011574ddb513ee6e694215e562145781e390001ceb417947",
+    "instrument_master": "a82e69d2ef3f4bb2ead277f604353a9afa8eff6ea9cd3e429048a58295349e38",
+    "liquidity": "e822ca7a4e28966126296cc08d653763263e63532effce80aff94ae39200925d",
+    "orderbook_watchlist": "00ddadb89dfc5802907e1beb68d13fad55a5dc6057e9e864308698011935e26d"
+  },
+  "outputs": [
+    "alpha_moex_universe_rank_v03.csv",
+    "alpha_moex_signal_scan_watchlist_v03.csv",
+    "alpha_moex_orderbook_subscription_candidates_v03.csv"
+  ],
+  "safety": {
+    "strategy_approval": false,
+    "quik_connection": false,
+    "orders_sent": false,
+    "network_access": false
+  }
+}

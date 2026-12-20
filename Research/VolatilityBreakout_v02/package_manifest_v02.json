@@ -1,0 +1,103 @@
+{
+  "package": "PROJECT_ALPHA_CORE39_VOLATILITY_BREAKOUT_V02",
+  "version": "0.2.0",
+  "created_utc": "2026-12-01T12:05:00Z",
+  "file_count": 19,
+  "files": [
+    {
+      "file": "CORE39_VOLATILITY_BREAKOUT_FINDINGS_V02.md",
+      "size_bytes": 19421,
+      "sha256": "f3dd8b135f047df00f02d0df735436582b413d9dd6b626ad46cd3d23cc03b956"
+    },
+    {
+      "file": "PROJECT_ALPHA_MASTER_v4.6_2026-12-01.md",
+      "size_bytes": 223720,
+      "sha256": "9b647cac79ed61f31f59506f06c95ea76d2e74918d2fe9026c5fb68f5b83605d"
+    },
+    {
+      "file": "README_V02.md",
+      "size_bytes": 3691,
+      "sha256": "505e4b097d00e36fbe4b34bf953d3e1575666999cea9fec6e600dca0b76327fb"
+    },
+    {
+      "file": "alpha_core39_volatility_breakout_v02_independent_qa.py",
+      "size_bytes": 16309,
+      "sha256": "7de129687cb68d30df8d7fdeafad5aa98b4b0ecedea8a82dcdb32eb2c0663fca"
+    },
+    {
+      "file": "core39_volatility_breakout_candidate_signals_v02.csv",
+      "size_bytes": 267528,
+      "sha256": "5435700e1c4bb7719078183d10a3676236afd320bd1f677454b38a994a0ae4b8"
+    },
+    {
+      "file": "core39_volatility_breakout_daily_equity_v02.csv",
+      "size_bytes": 10673,
+      "sha256": "c2e7f88f005e3a1b5c1102b57bf2578dede0862fb3f1c1f190905dac42f5aa7d"
+    },
+    {
+      "file": "core39_volatility_breakout_execution_decision_log_v02.csv",
+      "size_bytes": 528999,
+      "sha256": "f1922c53c1c4636f33734156b0cbd0bed7541931818f02cec5b25c3f37594087"
+    },
+    {
+      "file": "core39_volatility_breakout_fills_v02.csv",
+      "size_bytes": 471529,
+      "sha256": "080a92ba977c47c8bf5bfb26c2db1bef9d2f012d3e507a7733446728532db591"
+    },
+    {
+      "file": "core39_volatility_breakout_independent_qa_v02.json",
+      "size_bytes": 3014,
+      "sha256": "8ba1877cf1ac9725f9337719f7e4be2b3b97393cf037eb13faf73cb02845e801"
+    },
+    {
+      "file": "core39_volatility_breakout_leave_one_day_out_v02.csv",
+      "size_bytes": 63988,
+      "sha256": "1e483b8f750a916570680f7c6528f49900d474d99a90febf2a711d5c264566f8"
+    },
+    {
+      "file": "core39_volatility_breakout_leave_one_symbol_out_v02.csv",
+      "size_bytes": 39073,
+      "sha256": "aa010b9271a190980535f83408c14bdad079656b9989a40f2b3b7ec9e5b1cf65"
+    },
+    {
+      "file": "core39_volatility_breakout_meta_v02.json",
+      "size_bytes": 3121,
+      "sha256": "950ccf2970e2eba8ef552145f3216f110dcbfdbcb8db4bf1bafcaabda5ab9592"
+    },
+    {
+      "file": "core39_volatility_breakout_robustness_summary_v02.csv",
+      "size_bytes": 865,
+      "sha256": "f2e99c62e6ee5cc4759eee2fa117c1cedc05931a6b47da09b575534406da092c"
+    },
+    {
+      "file": "core39_volatility_breakout_signal_events_all_v02.csv",
+      "size_bytes": 419576,
+      "sha256": "39b1bc1a97d53394e281213ed0e12f4aec1e10e41d0b45e4bfbd6a311bd86cfa"
+    },
+    {
+      "file": "core39_volatility_breakout_summary_v02.csv",
+      "size_bytes": 1143,
+      "sha256": "3763c0aed964c5ecc8032e3e620fb0f75dc154be86f84555f6203712a6c6c0b1"
+    },
+    {
+      "file": "core39_volatility_breakout_top_trade_day_concentration_v02.csv",
+      "size_bytes": 3054,
+      "sha256": "7c08ddb1c68072179b37789400be87c14dc2f417af21abfcc5d5d6253e561f6e"
+    },
+    {
+      "file": "core39_volatility_breakout_top_trade_day_reallocated_v02.csv",
+      "size_bytes": 4547,
+      "sha256": "66d5de0d98af6feef6137950209de88cffb87142a6e1f2471d82dba5254eb405"
+    },
+    {
+      "file": "core39_volatility_breakout_v01_cap5_reference_fills.csv",
+      "size_bytes": 142748,
+      "sha256": "64a70463d23c0cd00951bcb4aa5cc3512ae986838686b698786e362e2f198c20"
+    },
+    {
+      "file": "source_manifest_v02.json",
+      "size_bytes": 891,
+      "sha256": "f5e11946bf64c775e822ff4826ecd15a76452815b67f4072ccb6417132ff3808"
+    }
+  ]
+}

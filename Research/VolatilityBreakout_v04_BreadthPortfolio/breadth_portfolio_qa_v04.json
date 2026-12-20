@@ -1,0 +1,311 @@
+{
+  "module": "VOLATILITY_BREAKOUT_BREADTH_PORTFOLIO",
+  "version": "0.4.0",
+  "status": "PASS_BASELINE_AND_VARIANTS_COMPLETE",
+  "candidate_events": 1248,
+  "breadth_measure": "breadth_loo (leave signal stock out)",
+  "session_classes": [
+    "WEEKDAY_MAIN_CONTINUOUS"
+  ],
+  "train_dates": 41,
+  "train_end_date": "2026-10-23",
+  "test_dates": 18,
+  "test_start_date": "2026-10-26",
+  "filter_rule": "Reject breadth_loo bucket 50-75%, i.e. (0.50, 0.75]",
+  "ranking_rule": "0-25% and 75-100% tied first; 25-50% second; 50-75% third; then breakout_strength DESC and symbol ASC",
+  "baseline_checks": [
+    {
+      "cap": 3,
+      "decision_check": {
+        "name": "decisions_cap3",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 5.005858838558197e-09,
+          "slot_target_rub": 2.9103830456733704e-10,
+          "assigned_notional_rub": 4.656612873077393e-10
+        },
+        "pass": true
+      },
+      "fill_check": {
+        "name": "fills_cap3",
+        "reference_rows": 470,
+        "replayed_rows": 470,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.656612873077393e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 2.9103830456733704e-11,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 2.9103830456733704e-10
+        },
+        "pass": true
+      },
+      "daily_equity_check": {
+        "name": "daily_cap3",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 9.080395102500916e-09,
+          "net_pnl": 5.305196282279212e-10
+        },
+        "pass": true
+      },
+      "scenario_counts_and_equity_pass": true
+    },
+    {
+      "cap": 5,
+      "decision_check": {
+        "name": "decisions_cap5",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 4.889443516731262e-09,
+          "slot_target_rub": 0.0,
+          "assigned_notional_rub": 4.94765117764473e-10
+        },
+        "pass": true
+      },
+      "fill_check": {
+        "name": "fills_cap5",
+        "reference_rows": 586,
+        "replayed_rows": 586,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.94765117764473e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 5.002220859751105e-12,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily_equity_check": {
+        "name": "daily_cap5",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 5.3551048040390015e-09,
+          "net_pnl": 3.792592906393111e-10
+        },
+        "pass": true
+      },
+      "scenario_counts_and_equity_pass": true
+    },
+    {
+      "cap": 8,
+      "decision_check": {
+        "name": "decisions_cap8",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 5.005858838558197e-09,
+          "slot_target_rub": 0.0,
+          "assigned_notional_rub": 4.656612873077393e-10
+        },
+        "pass": true
+      },
+      "fill_check": {
+        "name": "fills_cap8",
+        "reference_rows": 668,
+        "replayed_rows": 668,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.656612873077393e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 5.002220859751105e-12,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily_equity_check": {
+        "name": "daily_cap8",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 5.820766091346741e-09,
+          "net_pnl": 4.0108716348186135e-10
+        },
+        "pass": true
+      },
+      "scenario_counts_and_equity_pass": true
+    }
+  ],
+  "variants": [
+    "BASELINE",
+    "MID_ZONE_EXCLUSION",
+    "BREADTH_RANKING"
+  ],
+  "caps": [
+    3,
+    5,
+    8
+  ],
+  "capital_rub": 1000000.0,
+  "slot_rule": "Fixed initial capital/cap, capped by available cash; no leverage",
+  "round_trip_cost_bps": 5.0,
+  "execution_convention": "Entries before closes at same timestamp; expiring positions still occupy slots during entry processing",
+  "orders_sent": false,
+  "quik_connected": false,
+  "limitations": [
+    "5 bps is an assumption, not a confirmed broker tariff",
+    "No spread, slippage, market impact, lot rounding or partial-fill model",
+    "All eligible events in this sample are WEEKDAY_MAIN_CONTINUOUS",
+    "Chronological 70/30 split is not an untouched holdout because breadth hypothesis was developed after viewing the sample",
+    "Breadth ranking is a fixed diagnostic rule, not an optimized score"
+  ]
+}

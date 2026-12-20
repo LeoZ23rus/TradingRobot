@@ -1,0 +1,49 @@
+{
+  "registry_version": "EOD_RESEARCH_SETUPS_V01",
+  "status": "PRE_REGISTERED_DIAGNOSTIC_SETUPS_NOT_BACKTESTED",
+  "source_policy": "MOEX_ISS_D1_ONLY",
+  "signal_timing": "Calculated after market_date close; hypothetical earliest entry is next available bar open, subject to calendar and execution model.",
+  "setups": [
+    {
+      "id": "EOD_TREND_MOMENTUM_01",
+      "family": "trend_following",
+      "long_condition": "EMA50 > EMA200 AND Close > EMA50 AND Momentum60 > 0 AND RSI14 in [45,75]",
+      "purpose": "Low-turnover medium-term trend regime baseline",
+      "status": "DIAGNOSTIC_ONLY"
+    },
+    {
+      "id": "EOD_DONCHIAN55_VOLUME_01",
+      "family": "breakout",
+      "long_condition": "Close > prior_55_bar_high AND current Volume / median(previous_20 Volume) >= 1.0",
+      "purpose": "Medium-term breakout with same-symbol historical volume context",
+      "status": "DIAGNOSTIC_ONLY_VOLUME_UNITS_UNVERIFIED"
+    },
+    {
+      "id": "EOD_TREND_PULLBACK_01",
+      "family": "trend_pullback",
+      "long_condition": "EMA50 > EMA200 AND Close >= EMA200 AND RSI14 in [35,55]",
+      "purpose": "Entry candidate during pullback in a positive long-term trend",
+      "status": "DIAGNOSTIC_ONLY"
+    },
+    {
+      "id": "EOD_RSI_OVERSOLD_01",
+      "family": "mean_reversion",
+      "long_condition": "RSI14 < 25",
+      "purpose": "Oversold event scan; requires separate exit and regime definition",
+      "status": "DIAGNOSTIC_ONLY"
+    },
+    {
+      "id": "EOD_CROSS_SECTIONAL_MOMENTUM_TOP20_01",
+      "family": "cross_sectional_momentum",
+      "long_condition": "Momentum60 cross-sectional percentile rank >= 0.80 AND Close > EMA200 AND at least 15 names have valid Momentum60 on market_date",
+      "purpose": "Long-only top-quintile ranking baseline",
+      "status": "DIAGNOSTIC_ONLY_SURVIVORSHIP_AND_PIT_UNIVERSE_UNRESOLVED"
+    }
+  ],
+  "not_allowed_yet": [
+    "No strategy return or profitability claim before corporate-actions adjustment and market-calendar reconciliation.",
+    "No parameter optimization on the existing M5 samples.",
+    "No QUIK, paper or live order routing.",
+    "No cross-source volume blending."
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "module": "VOLATILITY_BREAKOUT_BASELINE_REPLAY",
+  "version": "0.3.0",
+  "status": "PASS",
+  "candidate_count": 1248,
+  "reference_decision_count": 3744,
+  "replay_decision_count": 3744,
+  "reference_fill_count": 1724,
+  "replay_fill_count": 1724,
+  "partial_slot_cases": 0,
+  "max_positions_by_cap": {
+    "3": 3,
+    "5": 5,
+    "8": 8
+  },
+  "decision_check": {
+    "name": "decisions",
+    "reference_rows": 3744,
+    "replayed_rows": 3744,
+    "missing_or_extra_rows": 0,
+    "column_mismatches": {
+      "symbol": 0,
+      "decision": 0,
+      "entry_rank_at_timestamp": 0,
+      "open_positions_before_decision": 0,
+      "available_cash_before_decision_rub": 0,
+      "slot_target_rub": 0,
+      "assigned_notional_rub": 0
+    },
+    "max_abs_diff": {
+      "entry_rank_at_timestamp": 0.0,
+      "open_positions_before_decision": 0.0,
+      "available_cash_before_decision_rub": 5.005858838558197e-09,
+      "slot_target_rub": 2.9103830456733704e-10,
+      "assigned_notional_rub": 4.94765117764473e-10
+    },
+    "pass": true
+  },
+  "fill_check": {
+    "name": "fills",
+    "reference_rows": 1724,
+    "replayed_rows": 1724,
+    "missing_or_extra_rows": 0,
+    "column_mismatches": {
+      "symbol": 0,
+      "signal_datetime": 0,
+      "entry_datetime": 0,
+      "exit_datetime": 0,
+      "exchange_trading_date": 0,
+      "run_label": 0,
+      "entry_price": 0,
+      "exit_price": 0,
+      "breakout_strength": 0,
+      "volume_ratio": 0,
+      "atr_pct_at_signal": 0,
+      "notional": 0,
+      "gross_return_pct": 0,
+      "cost_bps_round_trip": 0,
+      "net_return_pct": 0,
+      "gross_pnl": 0,
+      "net_pnl": 0,
+      "lookback_bars": 0,
+      "volume_threshold": 0,
+      "horizon_bars": 0,
+      "slot_notional": 0
+    },
+    "max_abs_diff": {
+      "entry_price": 0.0,
+      "exit_price": 0.0,
+      "breakout_strength": 0.0,
+      "volume_ratio": 0.0,
+      "atr_pct_at_signal": 0.0,
+      "notional": 4.94765117764473e-10,
+      "gross_return_pct": 4.884981308350689e-15,
+      "cost_bps_round_trip": 0.0,
+      "net_return_pct": 4.884981308350689e-15,
+      "gross_pnl": 2.9103830456733704e-11,
+      "net_pnl": 5.002220859751105e-12,
+      "lookback_bars": 0.0,
+      "volume_threshold": 0.0,
+      "horizon_bars": 0.0,
+      "slot_notional": 2.9103830456733704e-10
+    },
+    "pass": true
+  },
+  "daily_equity_check": {
+    "name": "daily_equity",
+    "reference_rows": 189,
+    "replayed_rows": 189,
+    "missing_or_extra_rows": 0,
+    "column_mismatches": {
+      "run_label": 0,
+      "equity": 0,
+      "net_pnl": 0
+    },
+    "max_abs_diff": {
+      "equity": 9.080395102500916e-09,
+      "net_pnl": 5.305196282279212e-10
+    },
+    "pass": true
+  },
+  "scenario_checks": [
+    {
+      "cap": 3,
+      "trades": 470,
+      "expected_trades": 470,
+      "ending_equity": 1031425.2834613642,
+      "expected_ending_equity": 1031425.28346136,
+      "max_concurrent_positions": 3,
+      "pass": true
+    },
+    {
+      "cap": 5,
+      "trades": 586,
+      "expected_trades": 586,
+      "ending_equity": 1008332.6181927285,
+      "expected_ending_equity": 1008332.61819273,
+      "max_concurrent_positions": 5,
+      "pass": true
+    },
+    {
+      "cap": 8,
+      "trades": 668,
+      "expected_trades": 668,
+      "ending_equity": 1002042.4977046958,
+      "expected_ending_equity": 1002042.49770469,
+      "max_concurrent_positions": 8,
+      "pass": true
+    }
+  ],
+  "orders_sent": false,
+  "quik_connected": false
+}

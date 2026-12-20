@@ -1,0 +1,758 @@
+{
+  "module": "VOLATILITY_BREAKOUT_EXIT_RESEARCH_MAIN_SESSION",
+  "version": "0.8.0",
+  "status": "PASS",
+  "candidate_events": 1248,
+  "policies": [
+    "TIME_12",
+    "TIME_24",
+    "TIME_36",
+    "TIME_48",
+    "ATR_STOP_1.5x",
+    "ATR_STOP_2.0x",
+    "ATR_STOP_2.5x",
+    "ATR_TRAIL_2.0x",
+    "ATR_TRAIL_3.0x"
+  ],
+  "cost_levels_bps": [
+    5.0,
+    12.0,
+    15.0,
+    18.0,
+    60.0,
+    66.0,
+    76.0
+  ],
+  "cost_scenario_labels": {
+    "5.0": "REPRODUCTION_GATE_ONLY",
+    "12.0": "LOWER_COST_TARIFF_BROKER_ONLY_APPROX",
+    "15.0": "LOWER_COST_TARIFF_BASE_CASE_APPROX",
+    "18.0": "LOWER_COST_TARIFF_TAKER_BOTH_LEGS_APPROX",
+    "60.0": "INVESTMENT_BROKER_ONLY",
+    "66.0": "INVESTMENT_PLUS_MOEX_TAKER_BOTH_LEGS",
+    "76.0": "INVESTMENT_66BP_PLUS_10BP_EXECUTION_STRESS"
+  },
+  "caps": [
+    3,
+    5,
+    8
+  ],
+  "variants": [
+    "BASELINE",
+    "MID_ZONE_EXCLUSION"
+  ],
+  "train_dates": 41,
+  "train_end_date": "2026-10-23",
+  "test_dates": 18,
+  "test_start_date": "2026-10-26",
+  "event_columns": {
+    "signal_id": "signal_id",
+    "symbol": "symbol",
+    "signal_datetime": "signal_datetime",
+    "entry_datetime": "entry_datetime",
+    "entry_price": "entry_price",
+    "exit_datetime": "exit_datetime",
+    "exit_price": "exit_price",
+    "atr_abs_source": "atr14_at_signal",
+    "atr_pct_source": "atr_pct_at_signal",
+    "trade_date_source": "exchange_trading_date",
+    "atr_initial_source": "atr14_at_signal"
+  },
+  "core39_source": {
+    "source_path": "C:\\New\\TradingRobot\\TradingRobotData\\alpha_multistock_history_v01\\20260825_20261122\\core39_indicators_engine_v08\\core39_m5_indicators_observed_and_strict_v08.csv",
+    "separator": "';'",
+    "source_rows_before_filters": 590081,
+    "source_rows_after_main_session_and_ohlc_filters": 292376,
+    "main_session_rows_before_ohlc_drop": 292376,
+    "symbols": 39,
+    "datetime_min": "2026-08-25 09:00:00",
+    "datetime_max": "2026-11-20 18:50:00",
+    "datetime_column": "datetime",
+    "symbol_column": "symbol",
+    "ohlc_columns": {
+      "open": "open",
+      "high": "high",
+      "low": "low",
+      "close": "close"
+    },
+    "m1_count_column": "m1_count",
+    "m1_count_distribution": {
+      "1": 48,
+      "2": 269,
+      "3": 1573,
+      "4": 8828,
+      "5": 281658
+    },
+    "complete_5_of_5_bars": 281658,
+    "sparse_1_to_4_of_5_bars": 10718,
+    "sparse_bar_pct": 3.6658275645059786,
+    "atr_column": null,
+    "atr_pct_column": null,
+    "session_filter": "session_class_v06=WEEKDAY_MAIN_CONTINUOUS",
+    "stream_filter": null,
+    "exchange_date_column": "exchange_trading_date"
+  },
+  "policy_exit_diagnostics": [
+    {
+      "exit_policy": "TIME_12",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ORIGINAL_V02_H12": 1248
+      },
+      "median_bars_held": 12.0
+    },
+    {
+      "exit_policy": "TIME_24",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "TIME_24": 957,
+        "SESSION_END_BEFORE_HORIZON": 291
+      },
+      "median_bars_held": 24.0
+    },
+    {
+      "exit_policy": "TIME_36",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "TIME_36": 744,
+        "SESSION_END_BEFORE_HORIZON": 504
+      },
+      "median_bars_held": 36.0
+    },
+    {
+      "exit_policy": "TIME_48",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "SESSION_END_BEFORE_HORIZON": 681,
+        "TIME_48": 567
+      },
+      "median_bars_held": 44.0
+    },
+    {
+      "exit_policy": "ATR_STOP_1.5x",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ATR_STOP_HIT": 901,
+        "MAX_HOLD_OR_SESSION_END": 347
+      },
+      "median_bars_held": 9.0
+    },
+    {
+      "exit_policy": "ATR_STOP_2.0x",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ATR_STOP_HIT": 783,
+        "MAX_HOLD_OR_SESSION_END": 465
+      },
+      "median_bars_held": 14.0
+    },
+    {
+      "exit_policy": "ATR_STOP_2.5x",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ATR_STOP_HIT": 673,
+        "MAX_HOLD_OR_SESSION_END": 575
+      },
+      "median_bars_held": 18.0
+    },
+    {
+      "exit_policy": "ATR_TRAIL_2.0x",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ATR_TRAILING_STOP_HIT": 1234,
+        "MAX_HOLD_OR_SESSION_END": 14
+      },
+      "median_bars_held": 5.0
+    },
+    {
+      "exit_policy": "ATR_TRAIL_3.0x",
+      "candidate_events": 1248,
+      "events_with_exit": 1248,
+      "events_excluded": 0,
+      "exit_reasons": {
+        "ATR_TRAILING_STOP_HIT": 1122,
+        "MAX_HOLD_OR_SESSION_END": 126
+      },
+      "median_bars_held": 12.0
+    }
+  ],
+  "policy_path_quality_summary": [
+    {
+      "exit_policy": "TIME_12",
+      "events": 1248,
+      "events_with_sparse_held_bars": 0,
+      "pct_events_with_sparse_held_bars": 0.0,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1248
+    },
+    {
+      "exit_policy": "TIME_24",
+      "events": 1248,
+      "events_with_sparse_held_bars": 111,
+      "pct_events_with_sparse_held_bars": 8.89423076923077,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1137
+    },
+    {
+      "exit_policy": "TIME_36",
+      "events": 1248,
+      "events_with_sparse_held_bars": 155,
+      "pct_events_with_sparse_held_bars": 12.419871794871796,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1093
+    },
+    {
+      "exit_policy": "TIME_48",
+      "events": 1248,
+      "events_with_sparse_held_bars": 209,
+      "pct_events_with_sparse_held_bars": 16.746794871794872,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1039
+    },
+    {
+      "exit_policy": "ATR_STOP_1.5x",
+      "events": 1248,
+      "events_with_sparse_held_bars": 64,
+      "pct_events_with_sparse_held_bars": 5.128205128205128,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1184
+    },
+    {
+      "exit_policy": "ATR_STOP_2.0x",
+      "events": 1248,
+      "events_with_sparse_held_bars": 84,
+      "pct_events_with_sparse_held_bars": 6.730769230769231,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1164
+    },
+    {
+      "exit_policy": "ATR_STOP_2.5x",
+      "events": 1248,
+      "events_with_sparse_held_bars": 107,
+      "pct_events_with_sparse_held_bars": 8.573717948717949,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1141
+    },
+    {
+      "exit_policy": "ATR_TRAIL_2.0x",
+      "events": 1248,
+      "events_with_sparse_held_bars": 3,
+      "pct_events_with_sparse_held_bars": 0.2403846153846154,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1245
+    },
+    {
+      "exit_policy": "ATR_TRAIL_3.0x",
+      "events": 1248,
+      "events_with_sparse_held_bars": 42,
+      "pct_events_with_sparse_held_bars": 3.3653846153846154,
+      "median_held_m1_coverage_pct": 100.0,
+      "all_held_bars_5of5_events": 1206
+    }
+  ],
+  "data_scope": "WEEKDAY_MAIN_CONTINUOUS only; observed M5 OHLC retained, m1_count=1..4 bars explicitly measured and reported.",
+  "time12_reproduction_checks": [
+    {
+      "variant": "BASELINE",
+      "cap": 3,
+      "decisions": {
+        "name": "time12_baseline_decisions_cap3",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 5.005858838558197e-09,
+          "slot_target_rub": 2.9103830456733704e-10,
+          "assigned_notional_rub": 4.656612873077393e-10
+        },
+        "pass": true
+      },
+      "fills": {
+        "name": "time12_baseline_fills_cap3",
+        "reference_rows": 470,
+        "replayed_rows": 470,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.656612873077393e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 2.9103830456733704e-11,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 2.9103830456733704e-10
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_baseline_daily_cap3",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 9.080395102500916e-09,
+          "net_pnl": 5.305196282279212e-10
+        },
+        "pass": true
+      }
+    },
+    {
+      "variant": "BASELINE",
+      "cap": 5,
+      "decisions": {
+        "name": "time12_baseline_decisions_cap5",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 4.889443516731262e-09,
+          "slot_target_rub": 0.0,
+          "assigned_notional_rub": 4.94765117764473e-10
+        },
+        "pass": true
+      },
+      "fills": {
+        "name": "time12_baseline_fills_cap5",
+        "reference_rows": 586,
+        "replayed_rows": 586,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.94765117764473e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 5.002220859751105e-12,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_baseline_daily_cap5",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 5.3551048040390015e-09,
+          "net_pnl": 3.792592906393111e-10
+        },
+        "pass": true
+      }
+    },
+    {
+      "variant": "BASELINE",
+      "cap": 8,
+      "decisions": {
+        "name": "time12_baseline_decisions_cap8",
+        "reference_rows": 1248,
+        "replayed_rows": 1248,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "decision": 0,
+          "entry_rank_at_timestamp": 0,
+          "open_positions_before_decision": 0,
+          "available_cash_before_decision_rub": 0,
+          "slot_target_rub": 0,
+          "assigned_notional_rub": 0
+        },
+        "max_abs_diff": {
+          "entry_rank_at_timestamp": 0.0,
+          "open_positions_before_decision": 0.0,
+          "available_cash_before_decision_rub": 5.005858838558197e-09,
+          "slot_target_rub": 0.0,
+          "assigned_notional_rub": 4.656612873077393e-10
+        },
+        "pass": true
+      },
+      "fills": {
+        "name": "time12_baseline_fills_cap8",
+        "reference_rows": 668,
+        "replayed_rows": 668,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 4.656612873077393e-10,
+          "gross_return_pct": 4.884981308350689e-15,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 4.884981308350689e-15,
+          "gross_pnl": 5.002220859751105e-12,
+          "net_pnl": 5.002220859751105e-12,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_baseline_daily_cap8",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 5.820766091346741e-09,
+          "net_pnl": 4.0108716348186135e-10
+        },
+        "pass": true
+      }
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "cap": 3,
+      "fills": {
+        "name": "time12_filter_fills_cap3",
+        "reference_rows": 379,
+        "replayed_rows": 379,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 0.0,
+          "gross_return_pct": 0.0,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 0.0,
+          "gross_pnl": 0.0,
+          "net_pnl": 0.0,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_filter_daily_cap3",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 0.0,
+          "net_pnl": 0.0
+        },
+        "pass": true
+      }
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "cap": 5,
+      "fills": {
+        "name": "time12_filter_fills_cap5",
+        "reference_rows": 442,
+        "replayed_rows": 442,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 0.0,
+          "gross_return_pct": 0.0,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 0.0,
+          "gross_pnl": 0.0,
+          "net_pnl": 0.0,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_filter_daily_cap5",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 0.0,
+          "net_pnl": 0.0
+        },
+        "pass": true
+      }
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "cap": 8,
+      "fills": {
+        "name": "time12_filter_fills_cap8",
+        "reference_rows": 473,
+        "replayed_rows": 473,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "symbol": 0,
+          "signal_datetime": 0,
+          "entry_datetime": 0,
+          "exit_datetime": 0,
+          "exchange_trading_date": 0,
+          "run_label": 0,
+          "entry_price": 0,
+          "exit_price": 0,
+          "breakout_strength": 0,
+          "volume_ratio": 0,
+          "atr_pct_at_signal": 0,
+          "notional": 0,
+          "gross_return_pct": 0,
+          "cost_bps_round_trip": 0,
+          "net_return_pct": 0,
+          "gross_pnl": 0,
+          "net_pnl": 0,
+          "lookback_bars": 0,
+          "volume_threshold": 0,
+          "horizon_bars": 0,
+          "slot_notional": 0
+        },
+        "max_abs_diff": {
+          "entry_price": 0.0,
+          "exit_price": 0.0,
+          "breakout_strength": 0.0,
+          "volume_ratio": 0.0,
+          "atr_pct_at_signal": 0.0,
+          "notional": 0.0,
+          "gross_return_pct": 0.0,
+          "cost_bps_round_trip": 0.0,
+          "net_return_pct": 0.0,
+          "gross_pnl": 0.0,
+          "net_pnl": 0.0,
+          "lookback_bars": 0.0,
+          "volume_threshold": 0.0,
+          "horizon_bars": 0.0,
+          "slot_notional": 0.0
+        },
+        "pass": true
+      },
+      "daily": {
+        "name": "time12_filter_daily_cap8",
+        "reference_rows": 63,
+        "replayed_rows": 63,
+        "missing_or_extra_rows": 0,
+        "column_mismatches": {
+          "run_label": 0,
+          "equity": 0,
+          "net_pnl": 0
+        },
+        "max_abs_diff": {
+          "equity": 0.0,
+          "net_pnl": 0.0
+        },
+        "pass": true
+      }
+    }
+  ],
+  "method": "Same original entry signals and v04 portfolio selection/cash engine; policy-specific exits rebuilt from WEEKDAY_MAIN_CONTINUOUS CORE39 M5 OHLC only. Full portfolio is re-simulated for each exit policy, cost, variant and cap.",
+  "execution_assumptions": [
+    "Long-only positions; no overnight carry. Exit path is constrained to the same exchange trading date.",
+    "TIME_12 is the original v02 H12 exit and is used as the exact reproduction control.",
+    "TIME_24/36/48 exit at the corresponding M5 close, or at the last available contiguous WEEKDAY_MAIN_CONTINUOUS bar if the session/data ends first.",
+    "ATR_STOP uses a fixed initial stop: entry price minus 1.5/2.0/2.5 times ATR at signal.",
+    "ATR_TRAIL uses a stop below the running high-water mark by 2.0/3.0 times ATR; the updated stop becomes active on the next bar to avoid same-bar look-ahead. If no bar-level ATR series is found, the distance uses the initial signal ATR throughout.",
+    "If a missing 5-minute bar is encountered inside WEEKDAY_MAIN_CONTINUOUS, the simulated position is flattened at the prior available close; scheduled transitions into UDS/VDS/DSVS cannot enter the path. Observed bars with m1_count=1..4 remain visible and are separately flagged in path diagnostics.",
+    "When both open and low are below a stop, the exit is modeled at the open; otherwise at the stop level. No extra gap/impact slippage is modeled outside cost scenarios.",
+    "Costs are aggregate round-trip assumptions; exact maker/taker status, bid-ask spread, latency, queue priority and partial fills are not reconstructed.",
+    "12/15/18 bps are lower-cost sensitivity scenarios, not confirmed account tariff totals; 60/66/76 bps are Investment tariff scenarios from the preceding v06 study.",
+    "Train/test split is diagnostic only, not an untouched holdout; exit parameters have not been optimized and require further validation. Sparse M5 bars remain in the observed path; their exposure is measured, not treated as complete 5/5 bars."
+  ],
+  "orders_sent": false,
+  "quik_connected": false
+}

@@ -1,0 +1,17 @@
+{
+  "status": "NOT_AVAILABLE_IN_V08_SNAPSHOT",
+  "freeze_date_utc": "2026-12-02",
+  "v08_core39_source_max_datetime": "2026-11-20 18:50:00",
+  "post_freeze_candidate_daily_rows_at_15bps": 0,
+  "post_freeze_trading_dates_at_15bps": 0,
+  "post_freeze_summary": null,
+  "requirements": {
+    "required_start_date": "strictly_after_freeze_timestamp_date",
+    "data_must_be_newly_collected_after_freeze": true,
+    "parameters_must_remain_unchanged": true,
+    "no_threshold_or_exit_tuning_on_holdout": true,
+    "minimum_holdout_requirement": "At least 60 new exchange trading dates across the same 39-instrument CORE universe; preserve unresolved data-quality flags and official session scope.",
+    "must_rebuild_signals_from_raw_or_validated_history_using_frozen_rules": true
+  },
+  "note": "A true holdout must be generated from new market observations collected after freeze. Merely re-labelling existing dates or re-running the same sample is not an untouched holdout."
+}

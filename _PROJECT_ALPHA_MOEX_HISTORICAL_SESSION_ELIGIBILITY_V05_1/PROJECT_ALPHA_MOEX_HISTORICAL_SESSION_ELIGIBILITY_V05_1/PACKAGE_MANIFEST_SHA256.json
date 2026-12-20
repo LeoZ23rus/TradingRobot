@@ -1,0 +1,20 @@
+{
+  "package": "PROJECT_ALPHA_MOEX_HISTORICAL_SESSION_ELIGIBILITY_V05_1",
+  "version": "0.5.1",
+  "purpose": "MOEX monthly CSV preamble and field alias parser hotfix",
+  "files": {
+    "CHANGELOG_v3.2.md": "e7f6d9c2e7f05f9a3da1d2998dac91474db5f8990cdca0e28fb24d28e5692f9c",
+    "Docs/CORE39_V04_OUTPUT_REVIEW.md": "57c0978881bc242f7bfe7cb950975f49db5cba833db85838a10628ce0de39d69",
+    "Docs/MOEX_OFFICIAL_SOURCE_RESEARCH_V05.md": "fb870535aee171a6bf21c9b929201910db1c51dd98f69934b1d350af91b40cdd",
+    "Docs/PROJECT_ALPHA_MASTER.md": "98ef69796cdb97deb527a4f397b659d075d1ca8b9cf6c6339c922ff75ef61b7a",
+    "Docs/TEST_RESULTS_V05_1.md": "2dd6ec8448f1d2a6ece7ae6651a7645eb5315ab0202b3c96375105d598b1f35d",
+    "PROJECT_ALPHA_MASTER.md": "98ef69796cdb97deb527a4f397b659d075d1ca8b9cf6c6339c922ff75ef61b7a",
+    "Python/__pycache__/alpha_moex_historical_session_eligibility_v05.cpython-313.pyc": "1e57a4abafc7b04f7995bac5f97c742287a8e4ab89b1d72a5ad32e236699ec79",
+    "Python/__pycache__/alpha_moex_historical_session_eligibility_v05_1.cpython-313.pyc": "4bf8005b9f78e318278ba406565fbdd8c2e2de46c135d2fb73843982b4ea3a1a",
+    "Python/__pycache__/alpha_moex_historical_session_eligibility_v05_1_quality.cpython-313.pyc": "4f1b6c8bcad05112a9a3b82f30376b959416efee5a307b36dfe3dccd92931655",
+    "Python/alpha_moex_historical_session_eligibility_v05_1.py": "16f807d683b25c8a0e0433fb852e94edfeb888fbab660f0db739b764ef31fb98",
+    "Python/alpha_moex_historical_session_eligibility_v05_1_quality.py": "ba5171b92a98b6cfc2b627006bf0bcaf4d1406519fb21381f5695f2004ec77e9",
+    "README_RUN_V05_1.md": "8fae5829c1b6549c062e47436c1209f67e0e5c3187a180bd4b9e8c3de28c23c7",
+    "RUN_MOEX_HISTORICAL_SESSION_ELIGIBILITY_V05_1.ps1": "32f98bcd77df6b8fd353aa27b60ba61df78cd9a2f814be75df0f474af2bbd30e"
+  }
+}

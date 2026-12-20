@@ -1,0 +1,1 @@
+8e0f1531aaf99d5ff838cc249942cb4c89b79ccffeee673af3df6b304fe08ce0  /mnt/data/moex_iss_d1.csv

@@ -1,0 +1,28 @@
+usage: alpha_eod_corporate_actions_calendar_v0125.py [-h] --input INPUT
+                                                     [--anomalies ANOMALIES]
+                                                     [--from-date FROM_DATE]
+                                                     [--till-date TILL_DATE]
+                                                     --output OUTPUT
+                                                     [--delay DELAY]
+                                                     [--timeout TIMEOUT]
+                                                     [--page-size PAGE_SIZE]
+                                                     [--probe-only]
+                                                     [--skip-dividends]
+                                                     [--skip-changeover]
+
+MOEX calendar/corporate actions strict probe/fetch v0.1.2.5
+
+options:
+  -h, --help            show this help message and exit
+  --input INPUT
+  --anomalies ANOMALIES
+  --from-date FROM_DATE
+  --till-date TILL_DATE
+  --output OUTPUT
+  --delay DELAY
+  --timeout TIMEOUT     HTTP timeout seconds; probe defaults to 12s
+  --page-size PAGE_SIZE
+  --probe-only          Probe one known example per endpoint; do not download
+                        CORE39
+  --skip-dividends
+  --skip-changeover

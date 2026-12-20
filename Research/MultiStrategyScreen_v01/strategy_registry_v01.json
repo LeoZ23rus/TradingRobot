@@ -1,0 +1,73 @@
+{
+  "version": "0.1",
+  "mode": "OFFLINE_EVENT_STUDY_SCREEN_ONLY",
+  "execution": {
+    "signal": "bar close",
+    "entry": "next exact contiguous 5-minute bar OPEN",
+    "exit": "CLOSE of the H-th holding bar",
+    "overnight": false,
+    "same_symbol_overlapping_events": false,
+    "synthetic_bars": false,
+    "forward_fill": false
+  },
+  "families": [
+    {
+      "id": "MR_Z20_1P5_H6",
+      "family": "MEAN_REVERSION",
+      "rule": "close below rolling 20-bar mean by at least 1.5 rolling standard deviations; long-only",
+      "horizon_bars": 6
+    },
+    {
+      "id": "MR_Z20_2P0_H12",
+      "family": "MEAN_REVERSION",
+      "rule": "close below rolling 20-bar mean by at least 2.0 rolling standard deviations; long-only",
+      "horizon_bars": 12
+    },
+    {
+      "id": "MR_Z40_2P0_H12",
+      "family": "MEAN_REVERSION",
+      "rule": "close below rolling 40-bar mean by at least 2.0 rolling standard deviations; long-only",
+      "horizon_bars": 12
+    },
+    {
+      "id": "TREND_EMA_MOM_H12",
+      "family": "TIME_SERIES_TREND",
+      "rule": "close > EMA20, EMA20 > EMA50, Momentum10 > 0",
+      "horizon_bars": 12
+    },
+    {
+      "id": "TREND_EMA_MOM_H24",
+      "family": "TIME_SERIES_TREND",
+      "rule": "close > EMA20, EMA20 > EMA50, Momentum10 > 0",
+      "horizon_bars": 24
+    },
+    {
+      "id": "OPEN_RANGE_6_H12",
+      "family": "OPENING_RANGE",
+      "rule": "after first six eligible main-session bars, first close above their high",
+      "horizon_bars": 12
+    },
+    {
+      "id": "OPEN_RANGE_6_H24",
+      "family": "OPENING_RANGE",
+      "rule": "after first six eligible main-session bars, first close above their high",
+      "horizon_bars": 24
+    }
+  ],
+  "cost_scenarios_round_trip_bps": [
+    5.0,
+    15.0,
+    30.0,
+    60.0,
+    66.0,
+    76.0
+  ],
+  "limitations": [
+    "Fixed bps costs are scenario proxies, not verified account charges.",
+    "No bid/ask replay, slippage, market impact, partial fills, latency, queue priority, or capacity model.",
+    "No cash/portfolio allocation simulation; event returns cannot be summed as portfolio PnL.",
+    "Opening range uses first six available eligible main-session bars, not a separately reconstructed auction/opening print.",
+    "Only long signals are screened in this version.",
+    "The two datasets have different universes and date coverage and must not be pooled into one result."
+  ]
+}

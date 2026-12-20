@@ -1,0 +1,110 @@
+{
+  "module": "VOLATILITY_BREAKOUT_FROZEN_CANDIDATE",
+  "version": "0.9.0",
+  "status": "FROZEN_EXPLORATORY_CANDIDATE_NOT_APPROVED",
+  "frozen_at_utc": "2026-12-02T21:07:09+00:00",
+  "frozen_config_sha256": "ab64d424e7a7b1e7b64e6de58df029807fb00bd357cb5af81caf0831f41b2056",
+  "candidate": {
+    "variant": "MID_ZONE_EXCLUSION",
+    "exit_policy": "TIME_48",
+    "position_limit": 8,
+    "starting_capital_rub": 1000000.0,
+    "side": "LONG_ONLY",
+    "session_scope": "WEEKDAY_MAIN_CONTINUOUS",
+    "breadth_measure": "leave_one_symbol_out_share_of_other_ready_instruments_with_close_gt_EMA20_EMA20_gt_EMA50_Momentum10_gt_0",
+    "breadth_exclusion_bucket": "50-75%",
+    "entry_parameters": {
+      "breakout_lookback_bars": 48,
+      "volume_ratio_min": 1.0,
+      "volatility_compression_percentile": 30,
+      "atr_percentile_lookback_bars": 252,
+      "atr_percentile_min_observations": 60,
+      "volume_median_lookback_bars": 20
+    },
+    "exit_parameters": {
+      "type": "TIME_EXIT",
+      "holding_bars_max": 48,
+      "bar_minutes": 5,
+      "exit_price": "close_of_48th_contiguous_observed_main_session_bar_or_last_available_bar_before_session_end_or_internal_gap",
+      "overnight_positions": false
+    },
+    "portfolio_rules": {
+      "max_positions": 8,
+      "slot_target_rule": "starting_capital_divided_by_position_limit; cash constraints and partial slots follow v04 engine",
+      "leverage": false,
+      "same_symbol_reentry_while_open": false,
+      "entry_priority": "breakout_strength_desc_then_symbol_asc"
+    },
+    "primary_cost_bps": 15.0,
+    "stress_cost_bps": [
+      12.0,
+      18.0
+    ],
+    "investment_tariff_cost_bps": [
+      60.0,
+      66.0,
+      76.0
+    ]
+  },
+  "control_variants": [
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "exit_policy": "TIME_12",
+      "position_limit": 8
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "exit_policy": "TIME_36",
+      "position_limit": 8
+    },
+    {
+      "variant": "BASELINE",
+      "exit_policy": "TIME_48",
+      "position_limit": 8
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "exit_policy": "TIME_48",
+      "position_limit": 5
+    },
+    {
+      "variant": "MID_ZONE_EXCLUSION",
+      "exit_policy": "TIME_48",
+      "position_limit": 3
+    }
+  ],
+  "source_snapshot": {
+    "core39_source_path": "C:\\New\\TradingRobot\\TradingRobotData\\alpha_multistock_history_v01\\20260825_20261122\\core39_indicators_engine_v08\\core39_m5_indicators_observed_and_strict_v08.csv",
+    "core39_datetime_max": "2026-11-20 18:50:00",
+    "session_scope": "session_class_v06=WEEKDAY_MAIN_CONTINUOUS",
+    "source_rows_after_filters": 292376,
+    "symbols": 39,
+    "m1_count_distribution": {
+      "1": 48,
+      "2": 269,
+      "3": 1573,
+      "4": 8828,
+      "5": 281658
+    }
+  },
+  "v08_input_sha256_at_freeze": {
+    "exit_research_summary_v08.csv": "0b89f6395b09be8ebdad1bbeefb0a4c3db946d77c930f2bde2b8e5fcd17f57ce",
+    "exit_research_qa_v08.json": "a02b835916218c431b7a215df2841edadfcdc0769564660775ee3697b3359667",
+    "exit_diagnostics_v08.csv": "efbbaf26239ea76960b4404c47f3005033290e616061996dc6cc7c3206cbecee",
+    "exit_research_fills_v08.csv": "6f3843c72bb708cdcfe22ce47a24827fa8f074a1628f9acc3b669ea196708363",
+    "exit_research_daily_equity_v08.csv": "bfb10c34562aaf2a30c2a95fef2ccbb128a64da7408f3f5be80bc013df495aaa",
+    "exit_research_decisions_v08.csv": "d17c7b1b39d0fdc884c2025cc8a42e15ba784e0f0accb65d5e97b45913989ad8"
+  },
+  "selection_disclosure": "Candidate selected after exploratory review of the same historical sample. Existing EARLY_70_TRAIN/LATE_30_TEST results are diagnostic only and are not an untouched holdout.",
+  "candidate_universe_disclosure": "The event set is the 1,248 v02 eligible signals, already conditioned on the original complete H12 eligibility rules. The 368 other raw triggers (337 horizon gap/missing bar; 31 entry not next M5) are not included in this candidate set.",
+  "future_holdout_contract": {
+    "required_start_date": "strictly_after_freeze_timestamp_date",
+    "data_must_be_newly_collected_after_freeze": true,
+    "parameters_must_remain_unchanged": true,
+    "no_threshold_or_exit_tuning_on_holdout": true,
+    "minimum_holdout_requirement": "At least 60 new exchange trading dates across the same 39-instrument CORE universe; preserve unresolved data-quality flags and official session scope.",
+    "must_rebuild_signals_from_raw_or_validated_history_using_frozen_rules": true
+  },
+  "orders_sent": false,
+  "quik_connected": false
+}

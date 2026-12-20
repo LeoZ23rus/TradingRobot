@@ -1,0 +1,210 @@
+{
+  "module": "VOLATILITY_BREAKOUT_FROZEN_CANDIDATE_VALIDATION",
+  "version": "0.9.0",
+  "status": "PASS",
+  "freeze_spec_created_this_run": true,
+  "frozen_candidate": {
+    "variant": "MID_ZONE_EXCLUSION",
+    "exit_policy": "TIME_48",
+    "position_limit": 8,
+    "starting_capital_rub": 1000000.0,
+    "side": "LONG_ONLY",
+    "session_scope": "WEEKDAY_MAIN_CONTINUOUS",
+    "breadth_measure": "leave_one_symbol_out_share_of_other_ready_instruments_with_close_gt_EMA20_EMA20_gt_EMA50_Momentum10_gt_0",
+    "breadth_exclusion_bucket": "50-75%",
+    "entry_parameters": {
+      "breakout_lookback_bars": 48,
+      "volume_ratio_min": 1.0,
+      "volatility_compression_percentile": 30,
+      "atr_percentile_lookback_bars": 252,
+      "atr_percentile_min_observations": 60,
+      "volume_median_lookback_bars": 20
+    },
+    "exit_parameters": {
+      "type": "TIME_EXIT",
+      "holding_bars_max": 48,
+      "bar_minutes": 5,
+      "exit_price": "close_of_48th_contiguous_observed_main_session_bar_or_last_available_bar_before_session_end_or_internal_gap",
+      "overnight_positions": false
+    },
+    "portfolio_rules": {
+      "max_positions": 8,
+      "slot_target_rule": "starting_capital_divided_by_position_limit; cash constraints and partial slots follow v04 engine",
+      "leverage": false,
+      "same_symbol_reentry_while_open": false,
+      "entry_priority": "breakout_strength_desc_then_symbol_asc"
+    },
+    "primary_cost_bps": 15.0,
+    "stress_cost_bps": [
+      12.0,
+      18.0
+    ],
+    "investment_tariff_cost_bps": [
+      60.0,
+      66.0,
+      76.0
+    ]
+  },
+  "input_files": {
+    "exit_research_summary_v08.csv": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_research_summary_v08.csv",
+      "sha256": "0b89f6395b09be8ebdad1bbeefb0a4c3db946d77c930f2bde2b8e5fcd17f57ce"
+    },
+    "exit_research_qa_v08.json": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_research_qa_v08.json",
+      "sha256": "a02b835916218c431b7a215df2841edadfcdc0769564660775ee3697b3359667"
+    },
+    "exit_diagnostics_v08.csv": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_diagnostics_v08.csv",
+      "sha256": "efbbaf26239ea76960b4404c47f3005033290e616061996dc6cc7c3206cbecee"
+    },
+    "exit_research_fills_v08.csv": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_research_fills_v08.csv",
+      "sha256": "6f3843c72bb708cdcfe22ce47a24827fa8f074a1628f9acc3b669ea196708363"
+    },
+    "exit_research_daily_equity_v08.csv": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_research_daily_equity_v08.csv",
+      "sha256": "bfb10c34562aaf2a30c2a95fef2ccbb128a64da7408f3f5be80bc013df495aaa"
+    },
+    "exit_research_decisions_v08.csv": {
+      "path": "C:\\New\\TradingRobot\\Research\\VolatilityBreakout_v08_MainSessionQuality\\exit_research_decisions_v08.csv",
+      "sha256": "d17c7b1b39d0fdc884c2025cc8a42e15ba784e0f0accb65d5e97b45913989ad8"
+    }
+  },
+  "input_v08_qa_status": "PASS",
+  "source_max_datetime": "2026-11-20 18:50:00",
+  "source_session_filter": "session_class_v06=WEEKDAY_MAIN_CONTINUOUS",
+  "train_dates": 41,
+  "test_dates": 18,
+  "time48_path_diagnostics": {
+    "candidate_events": 1248,
+    "events_with_sparse_held_bars": 209,
+    "pct_events_with_sparse_held_bars": 16.746794871794872,
+    "all_held_bars_5of5_events": 1039,
+    "median_held_m1_coverage_pct": 100.0,
+    "exit_reason_counts": {
+      "SESSION_END_BEFORE_HORIZON": 681,
+      "TIME_48": 567
+    },
+    "interpretation": "Path quality is measured after entry. It is descriptive and must not be used as an entry-time filter."
+  },
+  "candidate_gate_assessment": {
+    "status": "WATCHLIST_ONLY_NOT_APPROVED",
+    "gates": {
+      "research_proxy_15bps_all_period_positive": true,
+      "research_proxy_15bps_diagnostic_test_positive": true,
+      "stress_18bps_all_period_positive": true,
+      "stress_18bps_diagnostic_test_positive": false,
+      "investment_tariff_66bps_all_period_positive": false,
+      "untouched_holdout_passed": false,
+      "trade_approval": false
+    },
+    "selected_candidate_metrics": {
+      "12bps_all": {
+        "net_pnl_rub": 36057.23461050022,
+        "return_pct": 3.605723461050059,
+        "max_drawdown_pct": -1.613625536317198,
+        "profit_factor_net": 1.2135601520286179,
+        "win_rate_pct": 49.10025706940874,
+        "daily_sharpe_annualized": 1.7535951529937945,
+        "executed_trades": 389
+      },
+      "15bps_all": {
+        "net_pnl_rub": 21466.34067573393,
+        "return_pct": 2.1466340675734497,
+        "max_drawdown_pct": -1.8789046666578657,
+        "profit_factor_net": 1.1216236409757199,
+        "win_rate_pct": 46.01542416452442,
+        "daily_sharpe_annualized": 1.073506503173287,
+        "executed_trades": 389
+      },
+      "15bps_train": {
+        "net_pnl_rub": 19544.366426491142,
+        "return_pct": 1.9544366426491377,
+        "max_drawdown_pct": -1.33653585825938,
+        "profit_factor_net": 1.1634426817614687,
+        "win_rate_pct": 45.149253731343286,
+        "daily_sharpe_annualized": 1.3065999960975097,
+        "executed_trades": 268
+      },
+      "15bps_test_diagnostic_only": {
+        "net_pnl_rub": 1921.9742492427881,
+        "return_pct": 0.1885130566686044,
+        "max_drawdown_pct": -1.601451825465272,
+        "profit_factor_net": 1.0337669717941274,
+        "win_rate_pct": 47.93388429752066,
+        "daily_sharpe_annualized": 0.3903354181641304,
+        "executed_trades": 121
+      },
+      "18bps_all": {
+        "net_pnl_rub": 6846.7548027409375,
+        "return_pct": 0.6846754802741106,
+        "max_drawdown_pct": -2.156959152357585,
+        "profit_factor_net": 1.037114270749197,
+        "win_rate_pct": 44.987146529562985,
+        "daily_sharpe_annualized": 0.3738125148406966,
+        "executed_trades": 389
+      },
+      "18bps_test_diagnostic_only": {
+        "net_pnl_rub": -2630.1479706014875,
+        "return_pct": -0.2605456314429433,
+        "max_drawdown_pct": -1.7436446736993072,
+        "profit_factor_net": 0.9556327268025129,
+        "win_rate_pct": 47.93388429752066,
+        "daily_sharpe_annualized": -0.4620402039194761,
+        "executed_trades": 121
+      },
+      "66bps_all": {
+        "net_pnl_rub": -220303.59931608883,
+        "return_pct": -22.03035993160881,
+        "max_drawdown_pct": -22.03035993160881,
+        "profit_factor_net": 0.32524806682506163,
+        "win_rate_pct": 24.479166666666664,
+        "daily_sharpe_annualized": -11.722665180393975,
+        "executed_trades": 384
+      }
+    },
+    "interpretation": "The 15 bps scenario is a lower-cost-tariff proxy, not the user's current Investment tariff. The existing LATE_30_TEST period is not an untouched holdout because the candidate was selected after review of this sample."
+  },
+  "holdout_readiness": {
+    "status": "NOT_AVAILABLE_IN_V08_SNAPSHOT",
+    "freeze_date_utc": "2026-12-02",
+    "v08_core39_source_max_datetime": "2026-11-20 18:50:00",
+    "post_freeze_candidate_daily_rows_at_15bps": 0,
+    "post_freeze_trading_dates_at_15bps": 0,
+    "post_freeze_summary": null,
+    "requirements": {
+      "required_start_date": "strictly_after_freeze_timestamp_date",
+      "data_must_be_newly_collected_after_freeze": true,
+      "parameters_must_remain_unchanged": true,
+      "no_threshold_or_exit_tuning_on_holdout": true,
+      "minimum_holdout_requirement": "At least 60 new exchange trading dates across the same 39-instrument CORE universe; preserve unresolved data-quality flags and official session scope.",
+      "must_rebuild_signals_from_raw_or_validated_history_using_frozen_rules": true
+    },
+    "note": "A true holdout must be generated from new market observations collected after freeze. Merely re-labelling existing dates or re-running the same sample is not an untouched holdout."
+  },
+  "checks": {
+    "v08_qa_pass": true,
+    "v08_main_session_scope": true,
+    "time48_event_count_1248": true,
+    "time48_all_exit_status_ok": true,
+    "candidate_summary_has_all_costs_periods": true,
+    "frozen_config_hash_matches": true,
+    "no_untouched_holdout_claimed": true,
+    "quik_not_connected": true,
+    "orders_not_sent": true,
+    "fills_file_available": true,
+    "daily_equity_file_available": true
+  },
+  "limitations": [
+    "Candidate selection is based on the already reviewed v08 historical sample; existing late test period is not untouched.",
+    "The candidate pool inherits v02 eligibility: 1,248 events only; 337 horizon-gap/missing-bar triggers and 31 non-next-bar entries were excluded from that pool.",
+    "12/15/18 bps are lower-cost tariff sensitivity assumptions, not confirmed account totals; 60/66/76 bps are Investment tariff cost scenarios.",
+    "No bid-ask reconstruction, order-book replay, spread, latency, queue priority, market impact or partial-fill simulation.",
+    "Sparse M5 path-quality grouping is post-entry diagnostic and cannot be applied as an entry-time rule.",
+    "This package freezes a candidate and audits the existing v08 run; it does not create new market data or run a future holdout."
+  ],
+  "orders_sent": false,
+  "quik_connected": false,
+  "network_access": false
+}

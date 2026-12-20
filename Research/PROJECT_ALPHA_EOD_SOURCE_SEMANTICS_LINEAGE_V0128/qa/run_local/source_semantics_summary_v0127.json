@@ -1,0 +1,31 @@
+{
+  "package": "PROJECT_ALPHA_EOD_SOURCE_SEMANTICS_LINEAGE_V0127",
+  "input_path": "/mnt/data/moex_iss_d1.csv",
+  "input_sha256": "8e0f1531aaf99d5ff838cc249942cb4c89b79ccffeee673af3df6b304fe08ce0",
+  "input_rows": 149517,
+  "symbols": 39,
+  "market_dates": 5134,
+  "split_actions_checked": 5,
+  "price_scale_tests_pass": 5,
+  "volume_scale_tests_pass": 5,
+  "historical_volume_factor_rows": 5,
+  "lineage_events": 17,
+  "unique_old_secid_labels": 15,
+  "reused_old_secid_labels": [
+    {
+      "old_secid": "IRAO-003D",
+      "event_rows": 2,
+      "moex_action_date": "2008-12-11;2013-02-08"
+    },
+    {
+      "old_secid": "IRAO-004D",
+      "event_rows": 2,
+      "moex_action_date": "2008-12-11;2013-02-08"
+    }
+  ],
+  "price_splice_eligible_rows": 0,
+  "approval": "NO_PRICE_OR_VOLUME_ADJUSTMENT_APPROVED; FACTORS ARE EXPERIMENTAL AND PARTIAL",
+  "key_finding": "For five verified split/consolidation events, D1 OHLC is already on post-action price scale before the event while VALUE/VOLUME implies the old-share VWAP. Pre-action volume factor to post-action share units equals after_shares/before_shares. This is a dataset-specific empirical finding, not a global guarantee for all 39 symbols or unregistered actions.",
+  "input_mutated": false,
+  "experimental_full_preview_written": false
+}

@@ -1,0 +1,21 @@
+{
+  "status": "COMPLETED_WITH_DATASET_RESULTS",
+  "version": "0.1",
+  "datasets": [],
+  "errors": [
+    {
+      "dataset_id": "YEAR_5_SYMBOL_SESSION_AWARE",
+      "error": "ValueError(\"The 'low_memory' option is not supported with the 'python' engine\")"
+    },
+    {
+      "dataset_id": "CORE39_RECENT_STRICT",
+      "error": "ValueError(\"The 'low_memory' option is not supported with the 'python' engine\")"
+    }
+  ],
+  "files_written": [
+    "README_MULTI_STRATEGY_SCREEN_V01.md",
+    "alpha_multi_strategy_screen_v01.py",
+    "strategy_registry_v01.json"
+  ],
+  "note": "A run with no successful datasets is not a successful research run."
+}
