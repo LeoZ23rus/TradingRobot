@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -13,14 +13,20 @@ import pandas as pd
 
 from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
+from .clock import check_clock
 from .model import Signals
-from .news import MSK
 
 
 def snapshot(path, now):
-    if not path.exists():
-        return {"connected": False, "at": now}
-    lines = path.read_text(encoding="ascii").splitlines()
+    # QLua on Windows unlinks the previous file just before replacing it.
+    for attempt in range(3):
+        try:
+            lines = path.read_text(encoding="ascii").splitlines()
+            break
+        except (FileNotFoundError, PermissionError):
+            if attempt == 2:
+                return {"connected": False, "at": now, "error": "NO_SNAPSHOT"}
+            time.sleep(0.025)
     if len(lines) < 2 or lines[-1] != "END":
         raise ValueError("Incomplete QLua snapshot")
     version, stamp, online, day, clock, change = lines[0].split(";")
@@ -29,11 +35,7 @@ def snapshot(path, now):
     tick = {"at": int(stamp), "connected": online == "1", "books": {}, "index": None}
     if not tick["connected"]:
         return tick
-    server = datetime.strptime(day + " " + clock, "%d.%m.%Y %H:%M:%S").replace(
-        tzinfo=MSK
-    )
-    if abs(server.timestamp() - tick["at"]) > 10:
-        raise ValueError("QUIK server clock mismatch")
+    tick.update(check_clock(tick["at"], day, clock))
     if change:
         tick["index"] = float(change.replace(",", "."))
     for line in lines[1:-1]:

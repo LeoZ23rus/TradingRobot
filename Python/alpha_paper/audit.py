@@ -13,12 +13,19 @@ from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
 from .model import SETTINGS, SOURCE, config
 from .news import MSK
+from .reserve import combined, reserve_config
 
 
-def inspect(folder, path=SOURCE, settings=SETTINGS):
+def inspect(folder, path=SOURCE, settings=SETTINGS, fund=None):
     terms = config(settings)
-    bars, meta = sources.load(path)
     info = json.loads((folder / "replay.json").read_text())
+    if fund is None:
+        bars, meta = sources.load(path)
+    else:
+        bars, meta = combined(path, fund)
+        terms = reserve_config(terms)
+    if info.get("fund_sha256") != meta.get("fund_sha256"):
+        raise ValueError("Fund input mismatch")
     if meta["sha256"] != info["source_sha256"] or terms["capital"] != info["capital"]:
         raise ValueError("Source or capital mismatch")
     ticks = pd.read_csv(folder / "replay_fills.csv")
@@ -113,6 +120,7 @@ if __name__ == "__main__":
     p.add_argument("folder", type=Path)
     p.add_argument("--input", type=Path, default=SOURCE, dest="path")
     p.add_argument("--settings", type=Path, default=SETTINGS)
+    p.add_argument("--fund", type=Path)
     args = p.parse_args()
     result = json.dumps(inspect(**vars(args)), indent=2)
     (args.folder / "audit.json").write_text(result, encoding="utf-8")

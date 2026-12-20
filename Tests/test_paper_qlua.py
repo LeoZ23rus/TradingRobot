@@ -19,7 +19,11 @@ class LuaTest(unittest.TestCase):
         lua.execute("""
         function getScriptPath() return "Quik" end
         function IsSubscribed_Level_II_Quotes() return false end
-        function Subscribe_Level_II_Quotes(cls,s) OnQuote(cls,s) return true end
+        function Subscribe_Level_II_Quotes(cls,s)
+          assert((s=="SBMM" and cls=="TQTF") or (s=="SBER" and cls=="TQBR"))
+          OnQuote(cls,s)
+          return true
+        end
         function Unsubscribe_Level_II_Quotes() end
         function ParamRequest() end
         function isConnected() return 1 end
@@ -51,6 +55,7 @@ class LuaTest(unittest.TestCase):
             path = Path(folder) / "snapshot.txt"
             path.write_text(lua.globals().content, encoding="ascii")
             feed = snapshot(path, 1796371200)
+            self.assertEqual(feed["books"]["SBMM"]["lot"], 10)
             self.assertEqual(feed["books"]["SBER"]["lot"], 10)
             self.assertEqual(feed["books"]["SBER"]["bid"], 100)
             self.assertEqual(feed["books"]["SBER"]["ask"], 101)

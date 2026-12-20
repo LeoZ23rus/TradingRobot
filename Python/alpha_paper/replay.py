@@ -13,17 +13,29 @@ import pandas as pd
 
 from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
-from .engine import advance, initial
+from .engine import ACTIVE, advance, initial
 from .model import LAB, SETTINGS, SOURCE, Signals, config
 from .news import MSK
+from .reserve import MODES, ReserveSignals, combined, reserve_config
 
 
-def replay(path, output, settings=SETTINGS):
+def replay(
+    path, output, settings=SETTINGS, fund=None, strategy="relative", scaled_fund=False
+):
     if output.exists() and any(output.iterdir()):
         raise ValueError("Choose an empty output folder")
     c = config(settings)
-    bars, meta = sources.load(path)
-    model = Signals(bars, c)
+    if scaled_fund and fund is None:
+        raise ValueError("A reserve dataset is required")
+    if fund is None:
+        bars, meta = sources.load(path)
+        model = Signals(bars, c)
+    else:
+        bars, meta = combined(path, fund)
+        c = reserve_config(c)
+        if scaled_fund:
+            c["_size_fund_only"] = True
+        model = ReserveSignals(bars, c, strategy)
     m = model.market
     plans = model.plan()
     state = initial(c["capital"])
@@ -31,6 +43,7 @@ def replay(path, output, settings=SETTINGS):
     fills = []
     log = []
     issues = Counter()
+    extended = 0
     # Avoid the appearance of observed depth, news or index data.
     # The use of a synthetic healthy feed is restricted to this offline scenario.
     atr = model.features["atr14"].to_numpy()
@@ -64,7 +77,8 @@ def replay(path, output, settings=SETTINGS):
             }
             if prev <= 0 or not np.isfinite(price):
                 continue
-            moves.append(price / prev - 1)
+            if sym != "SBMM":
+                moves.append(price / prev - 1)
             depth = max(1, int(200000 / price))
             books[sym] = {
                 "bid": price * (1 - c["sell"]["half_spread_bps"] / 1e4),
@@ -78,11 +92,30 @@ def replay(path, output, settings=SETTINGS):
             "index": float(np.median(moves)) if moves else None,
             "books": books,
         }
-        for sec in (0, 2, 4, 6, 8, 10, 12, 14, 16, 26, 36, 38):
+        # Late partials must reach a terminal status before the overnight gap.
+        for sec in (0, 2, 4, 6, 8, 10, 12, 14, 16, 26, 36, 38, *range(40, 241, 2)):
+            if sec > 38:
+                if not any(o["status"] in ACTIVE for o in state["orders"].values()):
+                    break
+                if sec == 40:
+                    extended += 1
             tick["at"] = now + sec
             for b in books.values():
                 b["at"] = now + sec
-            fills.extend(advance(state, tick, signal, news, c, now + sec))
+            fills.extend(
+                advance(
+                    state,
+                    tick,
+                    signal if fund is None or model.ref_valid[i - 1] else None,
+                    news,
+                    c,
+                    now + sec,
+                )
+            )
+        if state["halt"] or any(
+            o["status"] in ACTIVE for o in state["orders"].values()
+        ):
+            raise ValueError(f"Unresolved replay order on {d.date()}")
         issues[state["reason"]] += 1
         nav = state["cash"] + sum(
             m.mark[i, m.symbols.get_loc(s)] * q * (1 - sum(c["sell"].values()) / 1e4)
@@ -127,8 +160,18 @@ def replay(path, output, settings=SETTINGS):
         "partial_events": sum(f["status"] == "PARTIAL" for f in fills),
         "final_positions": state["positions"],
         "session_end_reasons": issues,
+        "extended_sessions": extended,
         "assumptions": "Repeated opening mid, simulated one-share lot and 200k RUB depth, median opening gap as index, no news shocks. Not prospective performance.",
     }
+    if fund is not None:
+        results.update(
+            scaled_fund=scaled_fund,
+            strategy=strategy,
+            fund_sha256=meta["fund_sha256"],
+            target_cap=0.93,
+            gross_limit=0.95,
+            drift_band=0.02,
+        )
     output.mkdir(exist_ok=True, parents=True)
     pd.DataFrame(log).to_csv(output / "replay_days.csv", index=False)
     pd.DataFrame(
@@ -156,4 +199,11 @@ if __name__ == "__main__":
     p.add_argument("--input", type=Path, default=SOURCE, dest="path")
     p.add_argument("--settings", type=Path, default=SETTINGS)
     p.add_argument("--output", type=Path, default=LAB / "replay")
+    p.add_argument("--fund", type=Path)
+    p.add_argument("--strategy", choices=MODES, default="relative")
+    p.add_argument(
+        "--scaled-fund",
+        action="store_true",
+        help="Offline sensitivity to the SBMM turnover floor",
+    )
     replay(**vars(p.parse_args()))

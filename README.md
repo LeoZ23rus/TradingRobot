@@ -3,6 +3,10 @@
 Algorithmic Trading and Quantitative Research System
 for the Moscow Exchange (MOEX).
 
+## V0136
+
+[QUIK diagnostics and separate paper portfolios with SBMM](Python/alpha_paper/README_V0136.md) (RU)
+
 ## V0135
 
 [Virtual trading setup, risk controls and offline replay](Python/alpha_paper/README.md) (RU)

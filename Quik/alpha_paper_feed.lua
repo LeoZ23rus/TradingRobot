@@ -1,4 +1,4 @@
--- Project Alpha V0135. Only public data. Start Python before loading this script.
+-- Project Alpha V0136. Only public data. Start Python before loading this script.
 local root = getScriptPath() .. "\\..\\TradingRobotData\\paper_v0135\\"
 local running, changed, owned = true, {}, {}
 local function param(cls, symbol, field)
@@ -8,8 +8,12 @@ local function param(cls, symbol, field)
     end
 end
 
+local function board(sym)
+    return sym=="SBMM" and "TQTF" or "TQBR"
+end
+
 function OnQuote(cls,symbol)
-    if cls=="TQBR" then changed[symbol]=os.time() end
+    if cls==board(symbol) then changed[symbol]=os.time() end
 end
 function OnDisconnected() changed={} end
 function OnStop() running=false return 3000 end
@@ -27,11 +31,11 @@ end
 
 local function book(sym)
     if not changed[sym] then return nil end
-    local ok,t=pcall(getQuoteLevel2,"TQBR",sym)
+    local ok,t=pcall(getQuoteLevel2,board(sym),sym)
     if not ok or type(t)~="table" then return nil end
     local b,bq=best(t.bid,true)
     local a,aq=best(t.offer,false)
-    local lot=param("TQBR",sym,"LOTSIZE")
+    local lot=param(board(sym),sym,"LOTSIZE")
     if not b or not a or not lot or lot<1 then return nil end
     return table.concat({sym,changed[sym],lot,b,bq,a,aq},";")
 end
@@ -68,16 +72,19 @@ function main()
     local list={}
     for line in io.lines(root.."watchlist.txt") do
         local sym=line:match("^([A-Z0-9%-]+)%s*$")
-        if sym then list[#list+1]=sym end
+        if sym and sym~="SBMM" then list[#list+1]=sym end
     end
     assert(#list>0 and #list<=100,"Check watchlist")
+    -- SBMM is read separately for the optional paper comparison.
+    list[#list+1]="SBMM"
     for _,s in ipairs(list) do
-        local had=IsSubscribed_Level_II_Quotes("TQBR",s)
-        if had~=true and had~=1 then
-            local ok=Subscribe_Level_II_Quotes("TQBR",s)
-            if ok==true or ok==1 then owned[s]=true end
+        local cls=board(s)
+        local ok,had=pcall(IsSubscribed_Level_II_Quotes,cls,s)
+        if ok and had~=true and had~=1 then
+            local done,sub=pcall(Subscribe_Level_II_Quotes,cls,s)
+            if done and (sub==true or sub==1) then owned[s]=true end
         end
-        ParamRequest("TQBR",s,"LOTSIZE")
+        pcall(ParamRequest,cls,s,"LOTSIZE")
     end
     ParamRequest("INDX","IMOEX","LAST")
     ParamRequest("INDX","IMOEX","PREVPRICE")
@@ -86,5 +93,5 @@ function main()
         if not ok then message("Alpha feed error: "..tostring(err),3) end
         sleep(2000)
     end
-    for s,_ in pairs(owned) do pcall(Unsubscribe_Level_II_Quotes,"TQBR",s) end
+    for s,_ in pairs(owned) do pcall(Unsubscribe_Level_II_Quotes,board(s),s) end
 end

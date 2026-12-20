@@ -8,6 +8,7 @@ import sqlite3
 import time
 from datetime import datetime
 
+from .clock import in_window, link_error
 from .news import MSK
 
 ACTIVE = {"PENDING", "PARTIAL", "UNKNOWN"}
@@ -51,17 +52,18 @@ def valid_book(b, now, c):
 
 def risk(state, tick, signals, news, c, now):
     """Fail closed on bad state. News classification may veto, never authorize."""
-    if not tick.get("connected"):
-        return "EMERGENCY", "DISCONNECTED", set()
-    if not 0 <= now - tick["at"] <= c["max_book_age_seconds"]:
-        return "EMERGENCY", "STALE_FEED", set()
+    issue = link_error(tick, now, c)
+    if issue:
+        return "EMERGENCY", issue, set()
     if state["halt"] or any(o["status"] == "UNKNOWN" for o in state["orders"].values()):
         return "EMERGENCY", "RECONCILE_REQUIRED", set()
     dt = datetime.fromtimestamp(tick["at"], MSK)
-    if dt.weekday() >= 5 or not 1005 <= dt.hour * 100 + dt.minute < 1835:
+    if not in_window(tick["at"]) or not in_window(now):
         return "UNKNOWN", "OUTSIDE_MAIN_SESSION", set()
     if not any(valid_book(b, now, c) for b in tick.get("books", {}).values()):
         return "EMERGENCY", "NO_FRESH_BOOKS", set()
+    if c.get("_reserve") and not valid_book(tick.get("books", {}).get("SBMM"), now, c):
+        return "UNKNOWN", "NO_SBMM_BOOK", set()
     if not signals:
         return "UNKNOWN", "NO_D1", set()
     asof = datetime.strptime(signals["asof"], "%Y-%m-%d").date()
@@ -108,7 +110,22 @@ def risk(state, tick, signals, news, c, now):
     return "NORMAL", "OK", blocked
 
 
-def apply_fill(s, o, b, c, now, exposure, goal):
+def name_limit(c, symbol):
+    return 0.95 if c.get("_reserve") and symbol == "SBMM" else c["max_name"]
+
+
+def gross_limit(c):
+    return 0.95 if c.get("_reserve") else c["max_exposure"]
+
+
+def stock_room(c, symbol, s, books, exposure):
+    if not c.get("_reserve") or symbol == "SBMM":
+        return math.inf
+    fund = s["positions"].get("SBMM", 0) * books.get("SBMM", {}).get("bid", 0)
+    return c["max_exposure"] * s["equity"] - (exposure - fund)
+
+
+def apply_fill(s, o, b, c, now, exposure, goal, room):
     symbol = o["symbol"]
     side = o["side"]
     direction = 1 if side == "buy" else -1
@@ -131,8 +148,9 @@ def apply_fill(s, o, b, c, now, exposure, goal):
         free = min(
             s["cash"] / (1 + charge),
             o["budget"] - o["spent"] + 1e-7,
-            c["max_name"] * s["equity"] - held * price,
-            c["max_exposure"] * s["equity"] - exposure,
+            name_limit(c, symbol) * s["equity"] - held * price,
+            room,
+            gross_limit(c) * s["equity"] - exposure,
         )
         qty = min(qty, goal - held, math.floor(free / (price * lot)) * lot)
     else:
@@ -184,14 +202,12 @@ def advance(s, tick, signals, news, c, now):
         and any(order["status"] in ACTIVE for order in s["orders"].values())
     ):
         s["halt"] = True
-    if (
-        tick.get("connected")
-        and 0 <= now - at <= c["max_book_age_seconds"]
-        and at <= s["last"]
-    ):
+    healthy = not link_error(tick, now, c)
+    if healthy and at <= s["last"] and in_window(now) == in_window(at):
         return []
-    if tick.get("connected") and 0 <= now - at <= c["max_book_age_seconds"]:
-        s["last"] = at
+    if healthy:
+        s["last"] = max(at, s["last"])
+    can_mark = healthy and in_window(now) and in_window(at)
     books = tick.get("books", {})
     day = datetime.fromtimestamp(now, MSK).date().isoformat()
     if s["day"] != day:
@@ -204,11 +220,11 @@ def advance(s, tick, signals, news, c, now):
             bad_mark = True
             break
         exposure += qty * b["bid"]
-    if not bad_mark and tick.get("connected"):
+    if not bad_mark and can_mark:
         s["equity"] = s["cash"] + exposure
         s["peak"] = max(s["peak"], s["equity"])
     mode, reason, blocked = risk(s, tick, signals, news, c, now)
-    if bad_mark and tick.get("connected"):
+    if bad_mark and can_mark and mode != "EMERGENCY":
         mode, reason = "EMERGENCY", "UNPRICED_POSITION"
     if mode == "EMERGENCY":
         for o in s["orders"].values():
@@ -271,7 +287,9 @@ def advance(s, tick, signals, news, c, now):
         mid = (b["ask"] + b["bid"]) / 2
         lot = b["lot"]
         weight = (
-            0.0 if reason == "REDUCE_ONLY" else min(c["max_name"], target["weight"])
+            0.0
+            if reason == "REDUCE_ONLY"
+            else min(name_limit(c, sym), target["weight"])
         )
         if not math.isfinite(target["weight"]) or weight < 0:
             raise ValueError("Invalid weight")
@@ -281,7 +299,9 @@ def advance(s, tick, signals, news, c, now):
             veto = "ISSUER_EVENT"
         elif abs(mid / target["close"] - 1) >= c["max_gap"]:
             veto = "GAP"
-        elif target["median_turnover"] < c["min_adv"]:
+        elif target["median_turnover"] < c["min_adv"] and not (
+            sym == "SBMM" and c.get("_reserve") and c.get("_size_fund_only")
+        ):
             veto = "LOW_TURNOVER"
         elif side == "buy" and (
             mode != "NORMAL" or target["atr14"] / target["close"] > 0.06
@@ -302,7 +322,16 @@ def advance(s, tick, signals, news, c, now):
                 o["status"] = "CANCELLED"
             elif b["at"] > o["last_book"]:
                 o["last_book"] = b["at"]
-                fill = apply_fill(s, o, b, c, now, exposure, goal)
+                fill = apply_fill(
+                    s,
+                    o,
+                    b,
+                    c,
+                    now,
+                    exposure,
+                    goal,
+                    stock_room(c, sym, s, books, exposure),
+                )
                 if fill:
                     fills.append(fill)
                     exposure += fill["units"] * b["bid"]
@@ -319,9 +348,11 @@ def advance(s, tick, signals, news, c, now):
         if (
             held
             and goal
-            and abs(goal - held) * mid < c["rebalance_band"] * s["equity"]
-            and held * mid <= c["max_name"] * s["equity"]
-            and exposure <= c["max_exposure"] * s["equity"]
+            and abs(goal - held) * mid
+            < (0.02 if c.get("_reserve") else c["rebalance_band"]) * s["equity"]
+            and held * mid <= name_limit(c, sym) * s["equity"]
+            and exposure <= gross_limit(c) * s["equity"]
+            and stock_room(c, sym, s, books, exposure) >= 0
         ):
             continue
         limit = b["ask"] if side == "buy" else b["bid"]
@@ -331,8 +362,9 @@ def advance(s, tick, signals, news, c, now):
         if side == "buy":
             budget = min(
                 budget,
-                c["max_exposure"] * s["equity"] - exposure - reserved,
-                c["max_name"] * s["equity"] - held * limit,
+                gross_limit(c) * s["equity"] - exposure - reserved,
+                stock_room(c, sym, s, books, exposure),
+                name_limit(c, sym) * s["equity"] - held * limit,
                 s["cash"] - reserved,
             )
         units = min(abs(goal - held), math.floor(budget / (limit * lot)) * lot)
@@ -371,6 +403,7 @@ class Account:
         self.c = c
         self.db = sqlite3.connect(path, timeout=5)
         self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS observations(stamp INTEGER PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS fills(oid TEXT, stamp INTEGER, body TEXT, PRIMARY KEY(oid,stamp));
             CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, stamp INTEGER, event TEXT, body TEXT);
@@ -426,8 +459,9 @@ class Account:
             prior = (s["mode"], s["reason"])
             if reconcile:
                 if (
-                    not tick.get("connected")
-                    or not 0 <= now - tick["at"] <= self.c["max_book_age_seconds"]
+                    link_error(tick, now, self.c)
+                    or tick.get("clock_error")
+                    or tick["at"] < s["last"]
                 ):
                     raise ValueError("A fresh connected snapshot is required")
                 self.audit(s)
