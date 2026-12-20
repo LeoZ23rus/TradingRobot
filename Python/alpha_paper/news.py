@@ -10,7 +10,20 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+
+from .events import TICKERS, classify, clean
+
+__all__ = [
+    "MSK",
+    "TICKERS",
+    "archive",
+    "classify",
+    "effects",
+    "fetch",
+    "parse_iss",
+    "refresh",
+]
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -18,199 +31,255 @@ from Python import alpha_news_collect as rss
 
 MSK = timezone(timedelta(hours=3))
 ISS = "https://iss.moex.com/iss/sitenews.json?iss.meta=off"
-# Each tuple denotes a set of affected share classes, not a historical code splice.
-COMPANIES = {
-    "AFKS": r"афк\s+[«\"]?систем",
-    "AFLT": "аэрофлот",
-    "ALRS": "алрос",
-    "CHMF": "северстал",
-    "FLOT": "совкомфлот",
-    "GAZP": r"газпром(?!\s+нефт|банк)",
-    "GMKN": r"норникел|норильск\w* никел",
-    "HEAD": r"хедхантер|headhunter",
-    "IRAO": r"интер\s*рао",
-    "LKOH": "лукойл",
-    "MAGN": r"ммк\b|магнитогорск\w* металлург",
-    "MGNT": r"магнит(?:а|у|ом|е)?\b",
-    "MOEX": r"мосбирж|московск\w+ бирж",
-    "MTLR": "мечел",
-    "MTSS": r"мтс\b",
-    "NLMK": r"нлмк|новолипецк\w* металлург",
-    "NVTK": "новатэк",
-    "OZON": r"ozon\b|озон\b(?! фарм)",
-    "PHOR": "фосагро",
-    "PLZL": r"полюс(?:а|у|ом)?\b",
-    "POSI": r"positive technologies|групп\w* позитив",
-    "ROSN": "роснефт",
-    "RUAL": "русал",
-    "SBER SBERP": r"сбербанк|сбер(?:а|у|ом)?\b|сбермаркет|сберлизинг",
-    "SIBN": r"газпром\s+нефт",
-    "SMLT": r"(?:гк|групп\w*)\s+[«\"]?самолет",
-    "SNGS SNGSP": "сургутнефтегаз",
-    "SPBE": r"спб[ -]бирж",
-    "SVCB": "совкомбанк",
-    "T": r"тинькофф|т-банк|т-технолог",
-    "TATN TATNP": "татнефт",
-    "TRNFP": "транснефт",
-    "VKCO": r"вконтакте|vk\b",
-    "VTBR": r"втб\b",
-    "X5": r"пятерочк|перекресток|x5\b",
-    "YDEX": r"яндекс|yandex",
+
+REQUIRED = {
+    "ISS": ISS,
+    "CBR": "https://www.cbr.ru/rss/RssNews",
+    "CBR_PRESS": "https://www.cbr.ru/rss/RssPress",
 }
-SECTORS = {
-    "BANKS": "SBER SBERP VTBR T SVCB",
-    "ENERGY": "GAZP LKOH ROSN SIBN SNGS SNGSP TATN TATNP NVTK TRNFP",
-    "METALS": "GMKN MAGN NLMK CHMF RUAL MTLR PLZL",
-    "IT": "YDEX VKCO POSI HEAD",
-    "RETAIL": "X5 MGNT OZON",
+MEDIA = {
+    "INTERFAX": "https://www.interfax.ru/rss.asp",
+    "RBC": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
+    "PRIME": "https://1prime.ru/export/rss2/index.xml",
+    "FINAM": "https://www.finam.ru/analysis/conews/rsspoint/",
 }
-RULES = {
-    "SANCTIONS": r"санкци|эмбарго|sdn\b|блокировк\w* актив",
-    "GEOPOLITICS": r"военн\w* (?:действ|конфликт|положен)|геополит|мобилизац|боев\w* действ",
-    "HALT": r"приостанов\w* (?:торг|операц)|прекращени\w* торг|делистинг|дефолт|банкротств",
-    "REPORT": r"отчетност|мсфо|рсбу|чист\w+ прибыл|финансов\w+ результат",
-    "CORPORATE": r"дивиденд|допэмисс|дроблени|консолидаци\w* акци|реорганизац|поглощени|выкуп\w* акци",
-    "MACRO": r"ключев\w+ ставк|инфляци|изменени\w+ норматива|денежно-кредит|валютн\w+ ограничен",
-    "REGULATOR": r"\bцб\b|\bбанк(?:а|ом|у)? россии|центробанк",
-}
-PATTERNS = {
-    s: re.compile(r"\b(?:" + v + ")", re.IGNORECASE) for s, v in COMPANIES.items()
-}
-TICKERS = set(" ".join(COMPANIES).split())
-TAG = re.compile(r"(?<!\w)\$?([A-Z][A-Z0-9]{1,7})(?!\w)|(?<!\w)\$(T)\b")
-RULE_PATTERNS = {k: re.compile(v) for k, v in RULES.items()}
+MAX_AGE = {"CBR_PRESS": 336, "CBR": 168, "ISS": 168}
+DETAIL = re.compile(
+    "приостанов|прекращен|возобнов|делистинг|дискретн|ограничен.*торг|изменени.*режим|исключен.*списк|недоступн.*торг|сбой",
+    re.IGNORECASE,
+)
+FAILURES = (
+    OSError,
+    ValueError,
+    TypeError,
+    IndexError,
+    KeyError,
+    HTTPException,
+    ET.ParseError,
+    OverflowError,
+    AttributeError,
+    LookupError,
+)
 
 
-def classify(title):
-    text = " ".join(title.lower().replace("ё", "е").split())
-    symbols = {
-        s
-        for names, pattern in PATTERNS.items()
-        if pattern.search(text)
-        for s in names.split()
-    }
-    symbols.update((x or y) for x, y in TAG.findall(title) if (x or y) in TICKERS)
-    flags = [k for k, p in RULE_PATTERNS.items() if p.search(text)]
-    system = bool({"SANCTIONS", "GEOPOLITICS", "MACRO"} & set(flags))
-    review = (
-        bool(set(flags) & {"REPORT", "CORPORATE", "HALT"}) and not symbols
-    ) or len(symbols) > 2
-    if "облигац" in text and symbols:
-        review = True
-    return {
-        "symbols": sorted(symbols),
-        "sectors": [k for k, v in SECTORS.items() if symbols.intersection(v.split())],
-        "flags": flags,
-        "review": review,
-        "system": system,
-    }
+def iss_items(doc):
+    block = doc["sitenews"]
+    cols = [c.lower() for c in block["columns"]]
+    if (
+        not {"id", "title", "published_at"}.issubset(cols)
+        or len(cols) != len(set(cols))
+        or not block["data"]
+    ):
+        raise ValueError("Invalid ISS columns or empty feed")
+    for values in block["data"]:
+        row = dict(zip(cols, values, strict=True))
+        stamp = str(row["published_at"])
+        if len(stamp) < 16:
+            raise ValueError("Missing ISS time")
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))  # noqa: FURB162
+        if not at.tzinfo:
+            at = at.replace(tzinfo=MSK)
+        key = str(row["id"])
+        title = clean(row["title"])
+        if not re.fullmatch("[0-9]{1,14}", key) or not title:
+            raise ValueError("Invalid ISS item")
+        yield key, title, at, clean(row.get("body") or row.get("text") or "")
 
 
 def parse_iss(doc):
-    """ISS column order is not stable. A missing block is a feed failure."""
-    block = doc["sitenews"]
-    cols = [c.lower() for c in block["columns"]]
-    if not {"id", "title", "published_at"}.issubset(cols) or not block["data"]:
-        raise ValueError("Missing ISS columns or empty feed")
-    for values in block["data"]:
-        row = dict(zip(cols, values, strict=True))
-        at = datetime.fromisoformat(str(row["published_at"]).replace("Z", "+00:00"))  # noqa: FURB162
-        if not at.tzinfo:
-            at = at.replace(tzinfo=MSK)
-        if row["id"] is None or not str(row["title"] or "").strip():
-            raise ValueError("Invalid ISS item")
-        yield str(row["id"]), row["title"], at
+    for key, title, at, _ in iss_items(doc):
+        yield key, title, at
+
+
+def download(url):
+    if not url.startswith("https://"):
+        raise ValueError("Require HTTPS")
+    for attempt in range(2):
+        try:
+            with urlopen(
+                Request(url, headers={"User-Agent": "ProjectAlphaPaper/1.37"}),
+                timeout=5,
+            ) as response:
+                if not response.geturl().startswith("https://"):
+                    raise ValueError("Insecure redirect")
+                data = response.read(4_000_001)
+            if len(data) > 4_000_000:
+                raise ValueError("Feed too large")
+            return data
+        except (OSError, HTTPException):
+            if attempt:
+                raise
+    raise OSError("Unavailable")
+
+
+def rss_items(data):
+    if (
+        b"<!DOCTYPE" in data.replace(b"\0", b"").upper()
+        or b"<!ENTITY" in data.replace(b"\0", b"").upper()
+    ):
+        raise ValueError("Unsafe XML declaration")
+    root = ET.fromstring(data)
+    for node in root.iter():
+        if rss.local_name(node.tag) not in ("item", "entry"):
+            continue
+        title = clean(rss.child_text(node, ["title"]))
+        stamp = rss.parse_publication_date(
+            rss.child_text(node, ["pubDate", "published", "updated", "date"])
+        )
+        key = (
+            rss.child_text(node, ["guid", "id"])
+            or rss.extract_link(node)
+            or title + stamp.isoformat()
+        )
+        body = clean(
+            rss.child_text(
+                node, ["description", "summary", "content", "encoded", "full-text"]
+            )
+        )
+        if not title:
+            raise ValueError("Missing headline")
+        yield key, title, stamp, body
 
 
 def fetch(item):
     source, url = item
+    rows = []
     try:
-        if not url.startswith("https://"):
-            raise ValueError("Require HTTPS")
-        with urlopen(url, timeout=8) as response:
-            data = response.read(4_000_001)
-        if len(data) > 4_000_000:
-            raise ValueError("Feed too large")
+        data = download(url)
         if source == "ISS":
-            rows = list(parse_iss(json.loads(data.decode("utf-8-sig"))))
+            limit = 8
+            failures = 0
+            for key, title, at, body in iss_items(json.loads(data.decode("utf-8-sig"))):
+                if (
+                    not body
+                    and DETAIL.search(title)
+                    and 0 <= (datetime.now(MSK) - at).total_seconds() < 86400
+                ):
+                    try:
+                        if limit <= 0:
+                            raise ValueError("ISS detail limit")
+                        limit -= 1
+                        detail = json.loads(
+                            download(
+                                f"https://iss.moex.com/iss/sitenews/{key}.json?iss.meta=off"
+                            )
+                        )
+                        block = detail["sitenews"]
+                        keys = [s.lower() for s in block["columns"]]
+                        row = dict(zip(keys, block["data"][0], strict=True))
+                        if str(row["id"]) != key or not clean(row.get("body") or ""):
+                            raise ValueError("Missing ISS detail")
+                        body = clean(row["body"])
+                    except FAILURES:
+                        failures += 1
+                rows.append((key, title, at, body))
+            if failures:
+                return source, rows, f"ISS details unavailable ({failures})"
         else:
-            root = ET.fromstring(data)
-            rows = []
-            for node in root.iter():
-                if rss.local_name(node.tag) not in ("item", "entry"):
-                    continue
-                title = rss.child_text(node, ["title"])
-                stamp = rss.parse_publication_date(
-                    rss.child_text(node, ["pubDate", "published", "updated", "date"])
-                )
-                key = (
-                    rss.child_text(node, ["guid", "id"])
-                    or rss.extract_link(node)
-                    or title + stamp.isoformat()
-                )
-                if not title:
-                    raise ValueError("Missing headline")
-                rows.append((key, title, stamp))
-            if not rows:
-                raise ValueError("Empty RSS")
+            rows.extend(rss_items(data))
+        if not rows:
+            raise ValueError("Empty feed")
         return source, rows, None
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        IndexError,
-        KeyError,
-        HTTPException,
-        ET.ParseError,
-        OverflowError,
-    ) as e:
-        return source, [], str(e)
+    except FAILURES as exc:
+        return source, rows, str(exc)[:200] or type(exc).__name__
 
 
-def refresh(c, previous=None):
-    feeds = {
-        "ISS": ISS,
-        "CBR": "https://www.cbr.ru/rss/RssNews",
-        "CBR_PRESS": "https://www.cbr.ru/rss/RssPress",
-    }
-    feeds.update({f"ISSUER_{i}": url for i, url in enumerate(c["optional_issuer_rss"])})
-    with ThreadPoolExecutor(4) as pool:
-        answers = list(pool.map(fetch, feeds.items()))
-    now = datetime.now(timezone.utc)  # noqa: UP017
+def digest(s):
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def combine(answers, previous, now):
+    stamp = now.timestamp()
     cache = {
-        r["uid"]: r
-        for r in (previous or {}).get("events", [])
-        if r["expires"] > now.timestamp()
+        r["uid"]: r for r in (previous or {}).get("events", []) if r["expires"] > stamp
     }
-    errors = {}
-    count = {}
+    errors, warnings, count, health = {}, {}, {}, {}
     for name, rows, err in answers:
         count[name] = len(rows)
-        if err:
-            errors[name] = err
-        for key, title, dt in rows:
-            if dt > now + timedelta(minutes=1):
-                errors[name] = "Future news"
+        age = None
+        good = []
+        for key, title, dt, body in rows:
+            if dt > now:
+                err = "Future news"
                 continue
-            expiry = (dt + timedelta(hours=24)).timestamp()
-            if expiry <= now.timestamp():
+            lag = (now - dt).total_seconds()
+            age = lag if age is None else min(age, lag)
+            if lag >= 86400:
                 continue
-            uid = hashlib.sha256(f"{name}|{key}|{title}".encode()).hexdigest()
+            # A correction with a changed body is separate evidence. Exact repeats
+            # preserve the first observed timestamp even after a process restart.
+            keytext = (
+                dt.astimezone(MSK).date().isoformat()
+                + "|"
+                + title.casefold().replace("ё", "е")
+            )
+            story = digest(keytext)
+            uid = digest(name + "|" + key + "|" + story + "|" + body)
             if uid not in cache:
                 cache[uid] = {
                     "uid": uid,
+                    "story": story,
                     "source": name,
                     "published": dt.timestamp(),
-                    "received": now.timestamp(),
-                    "expires": expiry,
-                    "title": title,
-                    **classify(title),
+                    "received": stamp,
+                    "expires": dt.timestamp() + 86400,
+                    "title": title[:400],
+                    "has_body": bool(body),
+                    **classify(title, body, name),
                 }
+            good.append(uid)
+        if not err and (age is None or age > MAX_AGE.get(name, 36) * 3600):
+            err = "Stale feed"
+        if err:
+            (warnings if name in MEDIA else errors)[name] = err
+        health[name] = {
+            "age_hours": round(age / 3600, 2) if age is not None else None,
+            "active": len(set(good)),
+            "error": err,
+        }
+    for name in REQUIRED.keys() - count.keys():
+        errors[name] = "Missing source"
+    if not any(k in health and not health[k]["error"] for k in MEDIA):
+        errors["MEDIA"] = "No fresh independent source"
     return {
-        "asof": now.timestamp(),
+        "version": 137,
+        "asof": stamp,
         "errors": errors,
+        "warnings": warnings,
         "counts": count,
+        "health": health,
         "events": list(cache.values()),
+        "stories": len({r.get("story", r["uid"]) for r in cache.values()}),
+    }
+
+
+def refresh(c, previous=None):
+    feeds = {**REQUIRED, **MEDIA}
+    feeds.update({f"ISSUER_{i}": url for i, url in enumerate(c["optional_issuer_rss"])})
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(fetch, feeds.items()))
+    return combine(answers, previous, datetime.now(MSK))
+
+
+def effects(news, now):
+    blocked, halted = set(), set()
+    market = global_halt = False
+    for item in (news or {}).get("events", []):
+        if max(item["received"], item["published"]) > now or item["expires"] <= now:
+            continue
+        market |= item["system"] or ("action" not in item and item["review"])
+        global_halt |= item.get("market_halt", False)
+        targets = item.get(
+            "risk_symbols", item.get("symbols", []) if item.get("flags") else []
+        )
+        blocked.update(targets)
+        if item.get("action") == "BLOCK_INSTRUMENT":
+            halted.update(targets)
+    return {
+        "blocked": sorted(blocked),
+        "halted": sorted(halted),
+        "market": market,
+        "market_halt": global_halt,
     }
 
 

@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 
 from .clock import in_window, link_error
-from .news import MSK
+from .news import MSK, effects
 
 ACTIVE = {"PENDING", "PARTIAL", "UNKNOWN"}
 
@@ -82,8 +82,6 @@ def risk(state, tick, signals, news, c, now):
         state["drawdown_stop"] = True
     if state["equity"] <= state["session_start"] * (1 - c["daily_loss"]):
         state["loss_day"] = state["day"]
-    if state["drawdown_stop"] or state["loss_day"] == state["day"]:
-        return "CAUTION", "REDUCE_ONLY", set()
     if (
         not news
         or news.get("errors")
@@ -93,20 +91,18 @@ def risk(state, tick, signals, news, c, now):
         or not 0 <= now - news["asof"] <= c["news_ttl_seconds"]
     ):
         return "UNKNOWN", "NEWS_UNAVAILABLE", set()
-    blocked = set()
-    for item in news["events"]:
-        if item["received"] > now or item["published"] > now or item["expires"] <= now:
-            continue
-        if item["system"] or item["review"]:
-            return "CAUTION", "MARKET_NEWS_OR_REVIEW", set()
-        if item["flags"]:
-            blocked.update(item["symbols"])
+    limits = effects(news, now)
+    blocked = set(limits["blocked"])
+    if limits["market_halt"]:
+        return "UNKNOWN", "TRADING_HALT", blocked
+    if state["drawdown_stop"] or state["loss_day"] == state["day"]:
+        return "CAUTION", "REDUCE_ONLY", blocked
+    if limits["market"]:
+        return "CAUTION", "MARKET_NEWS_OR_REVIEW", blocked
     if abs(tick["index"]) >= c["max_index_move"]:
         return "CAUTION", "INDEX_MOVE", blocked
     if signals["defensive"]:
         return "CAUTION", "D1_DEFENSIVE", blocked
-    if blocked:
-        return "CAUTION", "ISSUER_EVENT", blocked
     return "NORMAL", "OK", blocked
 
 
@@ -248,6 +244,7 @@ def advance(s, tick, signals, news, c, now):
                 o["status"] = "CANCELLED"
         return []
     fills = []
+    halted = set(effects(news, now)["halted"])
     targets = signals["rows"]
     active = {o["symbol"]: o for o in s["orders"].values() if o["status"] in ACTIVE}
     symbols = (
@@ -295,7 +292,9 @@ def advance(s, tick, signals, news, c, now):
             raise ValueError("Invalid weight")
         goal = math.floor(s["equity"] * weight / (mid * lot)) * lot
         side = "buy" if goal > held else "sell"
-        if sym in blocked:
+        if sym in halted:
+            veto = "TRADING_HALT"
+        elif sym in blocked and side == "buy":
             veto = "ISSUER_EVENT"
         elif abs(mid / target["close"] - 1) >= c["max_gap"]:
             veto = "GAP"
