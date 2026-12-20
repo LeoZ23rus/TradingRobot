@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -13,12 +14,14 @@ from pathlib import Path
 
 from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
+from .adaptive_lab import update_challenger
 from .diagnose import describe, display, read_tick
 from .engine import Account, valid_book
 from .feeds import build_signals, update_d1
 from .forward import Comparisons, log_observation
 from .model import LAB, SETTINGS, SOURCE, config
-from .news import MSK, refresh
+from .news import MSK, effects, read_cache
+from .news_monitor import evaluate, poll
 from .reserve import FUND, ReserveSignals, live_inputs, reserve_config
 
 
@@ -32,6 +35,7 @@ def save(path, obj):
 
 def daily_input(path, folder, c, today, offline):
     """Load the latest complete history without holding up the quote consumer."""
+    research = None
     history_error = None
     signals = None
     try:
@@ -62,6 +66,22 @@ def daily_input(path, folder, c, today, offline):
                 OverflowError,
             ) as e:
                 history_error = str(e)
+        if not offline:
+            try:
+                evaluate(folder, bars, today)
+            except (OSError, sqlite3.Error, ValueError, KeyError, OverflowError) as exc:
+                print("News study unavailable", str(exc), flush=True)
+            try:
+                research = update_challenger(bars, folder)
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                OverflowError,
+                ArithmeticError,
+            ) as exc:
+                print("Research challenger unavailable", str(exc), flush=True)
         if c.get("_reserve"):
             data = live_inputs(bars, folder, today, offline)
             model = ReserveSignals(data, c)
@@ -70,6 +90,7 @@ def daily_input(path, folder, c, today, offline):
             signals = {
                 "asof": rank["asof"].iloc[0],
                 "defensive": False,
+                "challenger": research,
                 "stock_defensive": bool(model.stock_defensive[-1]),
                 "rows": rank.to_dict("index"),
             }
@@ -96,12 +117,27 @@ def run(
     reconcile=False,
     offline=False,
     reserve=False,
+    challenger=False,
 ):
     with ThreadPoolExecutor(2) as pool:
-        return consume(path, folder, settings, once, reconcile, offline, pool, reserve)
+        return consume(
+            path, folder, settings, once, reconcile, offline, pool, reserve, challenger
+        )
 
 
-def consume(path, folder, settings, once, reconcile, offline, pool, reserve=False):
+def consume(
+    path,
+    folder,
+    settings,
+    once,
+    reconcile,
+    offline,
+    pool,
+    reserve=False,
+    challenger=False,
+):
+    if challenger and not reserve:
+        raise ValueError("Challenger requires --reserve")
     c = config(settings)
     folder.mkdir(exist_ok=True, parents=True)
     (folder / "watchlist.txt").write_text(
@@ -113,13 +149,14 @@ def consume(path, folder, settings, once, reconcile, offline, pool, reserve=Fals
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0136 | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%", flush=True
+            "V0137 NEWS | V0136 SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
     account.audit(account.read())
-    comparisons = Comparisons(folder, c) if reserve else None
+    comparisons = Comparisons(folder, c, challenger) if reserve else None
     feed = folder / "news.json"
-    previous = json.loads(feed.read_text(encoding="utf-8")) if feed.exists() else None
+    previous = read_cache(feed)
     news = None
     last_news = last_day = 0
     signals = None
@@ -140,11 +177,22 @@ def consume(path, folder, settings, once, reconcile, offline, pool, reserve=Fals
             daily_task = None
         if not offline and news_task is None and now >= last_news + 90:
             last_news = now
-            news_task = pool.submit(refresh, c, news or previous)
+            news_task = pool.submit(poll, folder, c, news or previous)
         if news_task is not None and (news_task.done() or once or reconcile):
-            news = news_task.result()
+            try:
+                news = news_task.result()
+                save(feed, news)
+            except Exception as exc:  # noqa: BLE001
+                # Isolate feed/parser failures. Preserve prior vetoes and disable fills.
+                news = {
+                    **(news or previous or {}),
+                    "asof": now,
+                    "errors": {"PIPELINE": str(exc) or type(exc).__name__},
+                }
+                news.setdefault("events", [])
+                news.setdefault("counts", {})
+                print("NEWS_UNAVAILABLE", news["errors"], flush=True)
             news_task = None
-            save(feed, news)
         if offline:
             news = None
         now = int(time.time())
@@ -192,10 +240,14 @@ def consume(path, folder, settings, once, reconcile, offline, pool, reserve=Fals
             news_errors=news["errors"]
             if news
             else ["OFFLINE" if offline else "WAITING"],
+            news_version=137,
+            news_warnings=(news or {}).get("warnings", {}),
+            news_health=(news or {}).get("health", {}),
+            news_limits=effects(news, now),
             news_review=[
                 r
                 for r in (news or {}).get("events", [])
-                if r["review"] and r["expires"] > now
+                if (r["review"] or r["system"]) and r["expires"] > now
             ],
             fresh_books=sum(
                 valid_book(b, now, c) for b in tick.get("books", {}).values()
@@ -232,6 +284,11 @@ if __name__ == "__main__":
         "--reserve",
         action="store_true",
         help="Use isolated V0136 SBMM research account",
+    )
+    p.add_argument(
+        "--challenger",
+        action="store_true",
+        help="Additional isolated V0137 research paper account",
     )
     p.add_argument("--reconcile", action="store_true")
     p.add_argument(

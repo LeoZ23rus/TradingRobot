@@ -31,7 +31,7 @@ COMPANIES = {
     "PHOR": "фосагро",
     "PLZL": r"полюс(?:а|у|ом)?\b",
     "POSI": r"positive technologies|групп\w* позитив",
-    "ROSN": "роснефт",
+    "ROSN": r"роснефт(?!егаз)",
     "RUAL": "русал",
     "SBER SBERP": r"сбербанк|sberbank|сбер(?:а|у|ом)?\b|сбермаркет|сберлизинг",
     "SIBN": r"газпром[ -]*нефт",
@@ -101,7 +101,7 @@ ISIN = re.compile(r"(?<!\w)[A-Z]{2}[A-Z0-9]{9}[0-9](?!\w)")
 RULES = {
     "SANCTIONS": r"санкци|эмбарго|\bsdn\b|\bofac\b|замороз\w* актив|блокировк\w* актив|sanctions?|экспортн\w+ запрет",
     "GEOPOLITICS": r"военн\w* (?:действ|конфликт|положен)|геополит|мобилизаци|боев\w* действ|ракетн\w* удар|прекращени\w* огня",
-    "HALT": r"(?:приостанов|останов|прекра[тщ]|замороз)\w*(?: [а-я-]+){0,3} торг|торги.{0,45}(?:приостанов|останов|прекращ)|делистинг|trading halt|отмен\w* торг|исключен\w* ценн\w* бумаг из списка",
+    "HALT": r"(?:приостанов|останов|прекра[тщ]|замороз|отмен)\w*(?: [а-я-]+){0,3} торг(?:и|ов|ами|ах)\b|\bторги\b.{0,45}(?:приостанов|останов|прекращ)|делистинг|trading halt|исключен\w* ценн\w* бумаг из списка",
     "RESUME": r"возобнов\w*(?: [а-я-]+){0,2} торг|торги.{0,30}возобнов|сняти\w* ограничен",
     "DISTRESS": r"дефолт|банкротств|отзыв\w* лиценз|отозвал\w* лицензи|невыплат\w* купон|не исполнил\w* обязательств|угроз\w* неплатеж",
     "REPORT": r"отчетност|мсфо|рсбу|чист\w+ (?:прибыл|убыт)|финансов\w+ результат|выручк|ebitda|квартальн\w+ отчет|net (?:profit|loss)",
@@ -113,17 +113,13 @@ RULES = {
     "MARGIN": r"риск-параметр|ставок риска|дискретн\w+ аукцион|лимит\w* концентраци",
 }
 RULE_PATTERNS = {k: re.compile(v) for k, v in RULES.items()}
-BOND = re.compile(
-    r"облигаци|облигац[иы]|евробонд|\bофз\b|купонн\w+ доход|биржев\w+ бонд"
-)
-SHARE = re.compile(
-    r"\bакци(?:и|й|ями|я|ям|ях|ю)\b|\bпаи\b|обыкновенн\w* бездокументарн"
-)
+BOND = re.compile(r"облигац|евробонд|\bофз\b|купонн\w+ доход|биржев\w+ бонд")
+SHARE = re.compile(r"\bакци(?:и|й|ями|я|ям|ях|ю)\b|обыкновенн\w* бездокументарн")
 HEDGE = re.compile(
-    r"по слухам|возможно\b|\bможет\b|обсужда\w*|предложил|вероятно|источник\w*[: ]|не исключа|планирует|ожида\w*|прогноз|рассмотрит|рекомендовал"
+    r"\bесли\b|возможност\w* (?:снятия|отмены|введения)|допустил|намерен|могут|по слухам|возможно\b|\bможет\b|обсужда\w*|предложил|вероятно|источник\w*[: ]|не исключа|планирует|ожида\w*|прогноз|рассмотрит|рекомендовал"
 )
 DENIAL = re.compile(
-    r"опроверг|отрица\w*|не подтвердил|не планирует|не (?:введ|будет ввод|собирается)|не приостан|не останов|не прекрат|санкци\w* не (?:действуют|введены)"
+    r"отказал\w* (?:снять|отмен|смягч|ослаб)|опроверг|отрица\w*|не подтвердил|не планирует|не (?:введ|буд(?:ет|ут) ввод|собирается|ввод|намерен)|не будут (?:приостанов|останов)|не приостан|не останов|не прекрат|санкци\w* не (?:действуют|введены)"
 )
 EASING = re.compile(
     r"(?:сня|сним|отмен|смягч|ослаб)\w*(?: [а-я]+){0,3} санкци|санкци\w* (?:сня|отмен)|исключ\w* из санкцион"
@@ -137,11 +133,20 @@ DIRECTION_UP = re.compile(
 POLICY = re.compile(
     r"повыс\w*|подня\w*|сниз\w*|пониз\w*|сохран\w*|установил|изменил\w*|оставил\w*|решени\w* по"
 )
+SANCTION_ACTION = re.compile(
+    r"(?:нов\w+|вве[лсд]\w*|принял\w*|расшир\w*|ввод\w*|утверд\w*|налож\w*|подпал\w*|попал\w*|включ\w*|продл\w*|объявил\w*)(?: [а-яa-z0-9-]+){0,4} (?:санкци|эмбарго|sdn)|(?:санкци|эмбарго)\w* (?:введен|вступил|распростран)|заблокир\w* актив|замороз\w* актив"
+)
+GEO_ACTION = re.compile(
+    r"ракетн\w* удар|объяв\w* (?:частичн\w+ )?мобилизац|введ\w* военн\w+ положен|начал\w* военн\w+ действ|наруш\w* режим\w* прекращения огня"
+)
+KEY_RATE = re.compile(
+    r"(?:цб(?: рф)?|банк россии|центробанк).{0,55}(?:повысил|повышает|поднял|снизил|снижает|понизил|сохранил|сохраняет|установил|изменил|оставил|принял решение).{0,38}ключев\w+ ставк|ключев\w+ ставк\w*.{0,22}(?:повышен|снижен|сохранен|оставлен)"
+)
 SYSTEM_HALT = re.compile(
-    r"на (?:всех рынках|фондовом рынке|всех площадках)|всеми (?:бумагами|акциями)|сбой (?:на )?(?:мосбирж|московск\w+ бирж)|торги на (?:мосбирж|московск\w+ бирж) (?:останов|приостанов)"
+    r"(?:мосбиржа|московская биржа) (?:останов|приостанов)\w* (?:все )?торги(?:[.!]|$| на всех рынках)|на (?:всех рынках|фондовом рынке|всех площадках)|всеми (?:бумагами|акциями)|сбой (?:на )?(?:мосбирж|московск\w+ бирж)|торги на (?:мосбирж|московск\w+ бирж) (?:останов|приостанов)"
 )
 RISK_HINT = re.compile(
-    r"огранич\w* торг|недоступ\w* торг|разрыв\w* расчет|замороз\w* счет|аннулиров\w* лицензи|ликвидаци\w* компан|форс-мажор|внепланов\w+ заседан"
+    r"огранич\w* торг|недоступ\w* торг|(?:разрыв|срыв)\w* расчет|замороз\w* счет|аннулиров\w* лицензи|ликвидаци\w* компан|форс-мажор|внепланов\w+ заседан"
 )
 HTML_TAG = re.compile(r"<[^>]{1,2048}>")
 DASH = str.maketrans({k: "-" for k in "‐‑‒–—−"})
@@ -165,7 +170,8 @@ def entities(raw, low, official=False):
     explicit = {(x or y) for x, y in TAG.findall(raw) if (x or y) in TICKERS | {"SBMM"}}
     # MOEX as venue in rulebooks, index updates and opening notices is not the issuer.
     if official or re.search(  # noqa: SIM102
-        r"индекс\w* (?:мосбирж|московск)|на (?:мосбирж|московск\w* бирж)", low
+        r"индекс\w* (?:мосбирж|московск)|(?:на|с) (?:мосбирж|московск\w* бирж)|торг|делистинг",
+        low,
     ):
         if not re.search(
             r"(?:акци\w*|дивиденд\w*|прибыл\w*) (?:пао )?(?:мосбирж|московск\w* бирж)|мосбирж\w* (?:отчитал|заработал)",
@@ -176,10 +182,16 @@ def entities(raw, low, official=False):
                 r"\$MOEX\b|торговый код\s*:?\s*MOEX\b", raw, re.IGNORECASE
             ):
                 explicit.discard("MOEX")
+    if (
+        "SPBE" in found
+        and re.search(r"торг|делистинг|(?:на|с) спб[ -]бирж", low)
+        and not re.search(r"акци\w* (?:пао )?спб[ -]бирж", low)
+    ):
+        found.discard("SPBE")
     for sym in ("SBER", "SNGS", "TATN"):
         if explicit & {sym, sym + "P"}:
             found.difference_update((sym, sym + "P"))
-    if "OZON" in explicit and re.search(r"ozon[ -]pharm", low):
+    if "OZON" in explicit and re.search(r"ozon[ -](?:pharm|фарм)", low):
         explicit.discard("OZON")
     return found | explicit
 
@@ -204,10 +216,20 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
             )
         )
     symbols = precise if precise and official else words | precise
-    focus = low if official else low[:750]
+    focus = low[:750]
+    # In a long exchange notice, the issuer table may appear well after its lead.
+    # A passing reference in an interview must not trigger an instrument halt.
+    if official and (
+        RULE_PATTERNS["HALT"].search(short) or "ценными бумагами" in short
+    ):
+        focus = low
     flags = [k for k, p in RULE_PATTERNS.items() if p.search(focus)]
     tags = set(flags)
     bond = bool(BOND.search(focus)) and not (SHARE.search(focus) or precise)
+    if "SBMM" in symbols and "паи" in focus:
+        bond = False
+    if BOND.search(short) and not SHARE.search(short) and not precise:
+        bond = True
     # Determine the event claim separately from tone and market impact.
     claim = (
         short if any(p.search(short) for p in RULE_PATTERNS.values()) else focus[:380]
@@ -216,7 +238,7 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
         "DENIED"
         if DENIAL.search(claim)
         else "EASING"
-        if EASING.search(claim)
+        if EASING.search(claim) and not HEDGE.search(claim)
         else "POSSIBLE"
         if HEDGE.search(claim)
         else "REPORTED"
@@ -231,20 +253,57 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
         if down
         else "UNSPECIFIED"
     )
+    if (
+        "HALT" in tags
+        and not RULE_PATTERNS["HALT"].search(short)
+        and not official
+        and not RULE_PATTERNS["HALT"].search(focus[:240])
+    ):
+        tags.discard("HALT")
+        flags.remove("HALT")
     hard = bool(tags & {"HALT", "DISTRESS", "SANCTIONS", "GEOPOLITICS", "OPERATIONS"})
     macro = bool(
         "MACRO" in tags
-        and POLICY.search(claim)
+        and KEY_RATE.search(claim)
         and "REGULATOR" in tags
         and status == "REPORTED"
     )
     broad = re.search(r"росси|\bрф\b|москв|украин|нато|российск", claim) or symbols
-    system = bool(
-        (tags & {"SANCTIONS", "GEOPOLITICS"} and status == "REPORTED" and broad)
-        or macro
-        or (SYSTEM_HALT.search(claim) and hard and status == "REPORTED")
+    market_event = bool(
+        ("SANCTIONS" in tags and SANCTION_ACTION.search(claim))
+        or ("GEOPOLITICS" in tags and GEO_ACTION.search(claim))
     )
-    if "HALT" in tags and not symbols and not bond and status == "REPORTED":
+    if re.search(r"против [^.]{0,60}из-за россии", claim) and not symbols:
+        market_event = False
+    scope_halt = bool(
+        SYSTEM_HALT.search(claim)
+        and "HALT" in tags
+        and status == "REPORTED"
+        and not bond
+    )
+    if (
+        "HALT" in tags
+        and not symbols
+        and not bond
+        and status == "REPORTED"
+        and official
+        and not ids
+        and not re.search(r"облигац|паи|депозитарн|фьючерс|опцион", focus)
+    ):
+        scope_halt = True
+    system = bool(
+        (market_event and status == "REPORTED" and broad)
+        or macro
+        or scope_halt
+        or ("OPERATIONS" in tags and SYSTEM_HALT.search(claim) and status == "REPORTED")
+    )
+    if (
+        "HALT" in tags
+        and not symbols
+        and not bond
+        and status == "REPORTED"
+        and (official or "мосбирж" in claim or "московск" in claim)
+    ):
         system = True
     reasons = []
     if not flags and RISK_HINT.search(focus):
@@ -292,14 +351,7 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
         if reasons
         else "MONITOR"
     )
-    if (
-        not system
-        and not bond
-        and not symbols
-        and (
-            ("UNRESOLVED_RISK" in reasons) or ("HALT" in tags and status == "REPORTED")
-        )
-    ):
+    if not system and not bond and not symbols and ("UNRESOLVED_RISK" in reasons):
         action = "MARKET_CAUTION"
         system = True
     model = infer(title + " " + body[:700]) if use_model else {}
@@ -310,12 +362,15 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
         "review": bool(reasons),
         "review_reasons": sorted(set(reasons)),
         "system": system,
-        "market_halt": bool(system and "HALT" in tags and SYSTEM_HALT.search(claim)),
+        "market_halt": scope_halt,
+        "halt_symbols": symbols_for_risk
+        if "HALT" in tags and status == "REPORTED" and not bond
+        else [],
         "claim": status,
         "fundamentals": direction,
         "instrument": "DEBT" if bond else "EQUITY" if symbols else "UNKNOWN",
         "risk_symbols": symbols_for_risk,
         "action": action,
-        "identified_isins": sorted(precise),
+        "identified_isins": sorted(i for i in ids if i in ISINS),
         **model,
     }

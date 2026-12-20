@@ -5,12 +5,17 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from pathlib import Path
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+from Python import alpha_news_collect as rss
 
 from .events import TICKERS, classify, clean
 
@@ -24,10 +29,6 @@ __all__ = [
     "parse_iss",
     "refresh",
 ]
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
-
-from Python import alpha_news_collect as rss
 
 MSK = timezone(timedelta(hours=3))
 ISS = "https://iss.moex.com/iss/sitenews.json?iss.meta=off"
@@ -188,6 +189,56 @@ def digest(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
+def read_cache(path):
+    if not path.exists():
+        return None
+    try:
+        feed = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(feed["events"], list):
+            raise TypeError("Invalid events")
+        for r in feed["events"]:
+            if (
+                not all(
+                    math.isfinite(r[k]) for k in ("received", "published", "expires")
+                )
+                or not isinstance(r["uid"], str)
+                or not isinstance(r["system"], bool)
+                or not isinstance(r["review"], bool)
+                or not isinstance(r["symbols"], list)
+                or not isinstance(r.get("risk_symbols", []), list)
+                or not isinstance(r.get("flags"), list)
+                or (
+                    "story" in r
+                    and not all(
+                        isinstance(r[k], str)
+                        for k in ("story", "source", "tone", "action")
+                    )
+                )
+            ):
+                raise ValueError("Invalid cache")
+        return feed
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        OverflowError,
+        AttributeError,
+    ) as exc:
+        # Keep the error visible until a successful full poll has replaced the cache.
+        print("Unreadable news cache", str(exc), flush=True)
+        return {"events": [], "invalid_cache": True}
+
+
+def expiration(dt, result):
+    expiry = dt + timedelta(days=1)
+    if result.get("halt_symbols") or result["market_halt"]:
+        # Do not let a resume headline or a weekend clear a suspension.
+        # Release requires verification of resumption by an operator.
+        return datetime(2099, 1, 1, tzinfo=MSK).timestamp()
+    return expiry.timestamp()
+
+
 def combine(answers, previous, now):
     stamp = now.timestamp()
     cache = {
@@ -216,16 +267,17 @@ def combine(answers, previous, now):
             story = digest(keytext)
             uid = digest(name + "|" + key + "|" + story + "|" + body)
             if uid not in cache:
+                result = classify(title, body, name)
                 cache[uid] = {
                     "uid": uid,
                     "story": story,
                     "source": name,
                     "published": dt.timestamp(),
                     "received": stamp,
-                    "expires": dt.timestamp() + 86400,
+                    "expires": expiration(dt, result),
                     "title": title[:400],
                     "has_body": bool(body),
-                    **classify(title, body, name),
+                    **result,
                 }
             good.append(uid)
         if not err and (age is None or age > MAX_AGE.get(name, 36) * 3600):
@@ -237,6 +289,8 @@ def combine(answers, previous, now):
             "active": len(set(good)),
             "error": err,
         }
+    if (previous or {}).get("invalid_cache"):
+        errors["CACHE"] = "Invalid cache. Wait for a fresh poll"
     for name in REQUIRED.keys() - count.keys():
         errors[name] = "Missing source"
     if not any(k in health and not health[k]["error"] for k in MEDIA):
@@ -273,6 +327,7 @@ def effects(news, now):
             "risk_symbols", item.get("symbols", []) if item.get("flags") else []
         )
         blocked.update(targets)
+        halted.update(item.get("halt_symbols", []))
         if item.get("action") == "BLOCK_INSTRUMENT":
             halted.update(targets)
     return {

@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
+from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import portfolio, sources
 
+from .adaptive_lab import RULES, targets
 from .engine import ACTIVE, advance, initial
 from .model import LAB, SETTINGS, SOURCE, Signals, config
 from .news import MSK
@@ -20,12 +21,18 @@ from .reserve import MODES, ReserveSignals, combined, reserve_config
 
 
 def replay(
-    path, output, settings=SETTINGS, fund=None, strategy="relative", scaled_fund=False
+    path,
+    output,
+    settings=SETTINGS,
+    fund=None,
+    strategy="relative",
+    scaled_fund=False,
+    experiment=None,
 ):
     if output.exists() and any(output.iterdir()):
         raise ValueError("Choose an empty output folder")
     c = config(settings)
-    if scaled_fund and fund is None:
+    if (scaled_fund or experiment) and fund is None:
         raise ValueError("A reserve dataset is required")
     if fund is None:
         bars, meta = sources.load(path)
@@ -38,6 +45,16 @@ def replay(
         model = ReserveSignals(bars, c, strategy)
     m = model.market
     plans = model.plan()
+    if experiment:
+        if experiment not in RULES or strategy != "relative":
+            raise ValueError("Select exactly one experiment")
+        stock_market = portfolio.Market(bars[bars.symbol != "SBMM"])
+        if not stock_market.symbols.equals(
+            m.symbols[:-1]
+        ) or not stock_market.dates.equals(m.dates):
+            raise ValueError("Mismatched panels")
+        _, research, _ = targets(stock_market)
+        plans = {t: np.r_[w, 0.93 - w.sum()] for t, w in research[experiment].items()}
     state = initial(c["capital"])
     weights = np.zeros(len(m.symbols))
     fills = []
@@ -166,7 +183,7 @@ def replay(
     if fund is not None:
         results.update(
             scaled_fund=scaled_fund,
-            strategy=strategy,
+            strategy=experiment or strategy,
             fund_sha256=meta["fund_sha256"],
             target_cap=0.93,
             gross_limit=0.95,
@@ -200,6 +217,7 @@ if __name__ == "__main__":
     p.add_argument("--settings", type=Path, default=SETTINGS)
     p.add_argument("--output", type=Path, default=LAB / "replay")
     p.add_argument("--fund", type=Path)
+    p.add_argument("--experiment", choices=RULES, help="Research only, requires --fund")
     p.add_argument("--strategy", choices=MODES, default="relative")
     p.add_argument(
         "--scaled-fund",

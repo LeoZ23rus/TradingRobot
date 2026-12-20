@@ -63,6 +63,9 @@ def evaluate(m, first, last, k, mode, mask, bps, curves):
             if mask is not None:
                 vetoes += int(mask[t, chosen].sum())
                 w[mask[t]] = 0
+                if mode.endswith("_size"):
+                    # Same total target on the same date, spread over all six picks.
+                    w[chosen] = w.sum() / len(chosen)
         weights[t] = w
     daily, trades, incidents = portfolio.simulate(m, weights, bps, record=True)
     daily = daily.iloc[i0:i1]
@@ -72,22 +75,22 @@ def evaluate(m, first, last, k, mode, mask, bps, curves):
         curves[f"{k}_{mode}_{bps}"] = curve
     net = 100 * (curve.iloc[-1] / portfolio.CAPITAL - 1)
     dd = 100 * (curve / curve.cummax().clip(lower=portfolio.CAPITAL) - 1).min()
-    return dict(
-        model=k,
-        filter=mode,
-        bps=bps,
-        first=str(daily.index[0].date()),
-        last=str(daily.index[-1].date()),
-        sessions=len(curve),
-        signals=len(weights),
-        vetoed_targets=vetoes,
-        net_pct=float(net),
-        dd_pct=float(dd),
-        score=float(net + dd),
-        fills=len(trades),
-        paid=float(daily.paid.sum()),
-        incidents=len(incidents[incidents.date <= daily.index[-1]]),
-    )
+    return {
+        "model": k,
+        "filter": mode,
+        "bps": bps,
+        "first": str(daily.index[0].date()),
+        "last": str(daily.index[-1].date()),
+        "sessions": len(curve),
+        "signals": len(weights),
+        "vetoed_targets": vetoes,
+        "net_pct": float(net),
+        "dd_pct": float(dd),
+        "score": float(net + dd),
+        "fills": len(trades),
+        "paid": float(daily.paid.sum()),
+        "incidents": len(incidents[incidents.date <= daily.index[-1]]),
+    }
 
 
 def run(folder, prices):
@@ -107,7 +110,17 @@ def run(folder, prices):
         for k in FACTORS
         for mode in MODES
     ]
+    controls = [
+        evaluate(
+            m, "2026-01-01", "2026-11-10", k, mode + "_size", filters[mode], bps, curves
+        )
+        for bps in (76, 152)
+        for k in FACTORS
+        for mode in MODES[1:]
+    ]
+    pd.DataFrame(controls).to_csv(folder / "matched.csv", index=False)
     report = {
+        "size_controls": controls,
         "input": meta,
         "selected": selected,
         "train": past,

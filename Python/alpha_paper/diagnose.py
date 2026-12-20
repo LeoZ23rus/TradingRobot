@@ -28,6 +28,8 @@ HINTS = {
     "NO_SBMM_BOOK": "Нет свежего стакана SBMM. Проверьте подписку на TQTF и новую версию Lua.",
     "NO_IMOEX": "Не получено изменение IMOEX. Проверьте доступ к INDX, LAST и PREVPRICE.",
     "NEWS_UNAVAILABLE": "Есть ошибка или устарели новости. Новые входы заблокированы.",
+    "TRADING_HALT": "Сообщение об остановке торгов на рынке. Проверьте первоисточник и фактический статус торгов.",
+    "MARKET_NEWS_OR_REVIEW": "Событие по рынку. Новые покупки приостановлены. Смотрите news_review в status.json.",
     "NO_D1": "Ожидание дневных свечей. Проверьте d1_refresh_error в status.json.",
     "STALE_OR_INCOMPLETE_D1": "Нет подтверждённого закрытия за предыдущий будний день.",
     "RECONCILE_REQUIRED": "После восстановления связи требуется сверка виртуального журнала.",
@@ -93,6 +95,16 @@ def display(status):
     print(
         f"D1 {status['d1'] or '—'} | ISS {status['news_counts'].get('ISS', 0)} | Позиций {len(status['positions'])} | Активных заявок {len(status['open_orders'])}"
     )
+    if status.get("news_limits"):
+        limits = status["news_limits"]
+        print(
+            "Новости V0137 | Запрет входа",
+            ", ".join(limits["blocked"]) or "—",
+            "| Остановка",
+            ", ".join(limits["halted"]) or "—",
+        )
+    if status.get("news_warnings"):
+        print("Резервные ленты", status["news_warnings"])
     if status.get("comparison"):
         for name, row in status["comparison"].items():
             print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}")
