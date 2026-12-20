@@ -3,6 +3,10 @@
 Algorithmic Trading and Quantitative Research System
 for the Moscow Exchange (MOEX).
 
+## V0135
+
+[Virtual trading setup, risk controls and offline replay](Python/alpha_paper/README.md) (RU)
+
 ## Technology Stack
 
 - Python

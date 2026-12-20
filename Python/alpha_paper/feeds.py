@@ -1,0 +1,138 @@
+"""Read only completed MOEX days and the QLua public-book heartbeat."""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from datetime import datetime, timedelta
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+import pandas as pd
+
+from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
+
+from .model import Signals
+from .news import MSK
+
+
+def snapshot(path, now):
+    if not path.exists():
+        return {"connected": False, "at": now}
+    lines = path.read_text(encoding="ascii").splitlines()
+    if len(lines) < 2 or lines[-1] != "END":
+        raise ValueError("Incomplete QLua snapshot")
+    version, stamp, online, day, clock, change = lines[0].split(";")
+    if version != "ALPHA_V0135" or online not in ("0", "1"):
+        raise ValueError("Unexpected format")
+    tick = {"at": int(stamp), "connected": online == "1", "books": {}, "index": None}
+    if not tick["connected"]:
+        return tick
+    server = datetime.strptime(day + " " + clock, "%d.%m.%Y %H:%M:%S").replace(
+        tzinfo=MSK
+    )
+    if abs(server.timestamp() - tick["at"]) > 10:
+        raise ValueError("QUIK server clock mismatch")
+    if change:
+        tick["index"] = float(change.replace(",", "."))
+    for line in lines[1:-1]:
+        sym, at, lot, bid, bq, ask, aq = line.split(";")
+        if not float(lot).is_integer():
+            raise ValueError("Non-integer lot")
+        if sym in tick["books"]:
+            raise ValueError("Duplicate symbol in snapshot")
+        tick["books"][sym] = {
+            "at": int(at),
+            "lot": float(lot),
+            "bid": float(bid),
+            "bid_lots": float(bq),
+            "ask": float(ask),
+            "ask_lots": float(aq),
+        }
+    return tick
+
+
+def candles(symbol, start, end, fetch=urlopen):
+    """Request a bounded interval, verifying the echoed time range."""
+    url = f"https://iss.moex.com/iss/engines/stock/markets/shares/securities/{symbol}/candles.json?"
+    start_row = 0
+    parts = []
+    while True:
+        query = urlencode(
+            {
+                "interval": 24,
+                "from": start,
+                "till": end,
+                "start": start_row,
+                "iss.meta": "off",
+            }
+        )
+        with fetch(url + query, timeout=10) as f:
+            block = json.load(f)["candles"]
+        page = pd.DataFrame(block["data"], columns=block["columns"])
+        if page.empty:
+            break
+        page["market_date"] = pd.to_datetime(page["begin"]).dt.normalize()
+        if not page.market_date.between(pd.Timestamp(start), pd.Timestamp(end)).all():
+            raise ValueError("Wrong date range")
+        if parts and page.market_date.min() <= parts[-1].market_date.max():
+            raise ValueError("Non-increasing candle pages")
+        parts.append(page)
+        start_row += len(page)
+        if page.market_date.max() >= pd.Timestamp(end):
+            break
+        time.sleep(0.25)
+    if not parts:
+        raise ValueError(f"No candles for {symbol}")
+    result = pd.concat(parts)
+    result["symbol"] = symbol
+    return result[sources.KEY + sources.BAR]
+
+
+def update_d1(base, cfg, folder, today):
+    """An overlap disagreement never rewrites the owner's data."""
+    cache = folder / "extended.csv"
+    bars, meta = sources.load(base)
+    if cache.exists():
+        if (folder / "source.sha256").read_text().strip() != meta["sha256"]:
+            raise ValueError("Source changed. Review the existing local cache first")
+        bars, _ = sources.load(cache)
+    if bars.market_date.max() >= pd.Timestamp(today):
+        raise ValueError("Uncompleted session in local data")
+    last = bars.market_date.max()
+    if (today - last.date()).days > 120:
+        raise ValueError("Manual D1 archive refresh required for gap over 120 days")
+    additions = []
+    for sym in cfg["symbols"]:
+        prior = bars[bars.symbol == sym].iloc[-1]
+        pages = candles(sym, prior.market_date.date(), today - timedelta(days=1))
+        match = pages[pages.market_date == prior.market_date]
+        if len(match) != 1 or not math.isclose(
+            float(match.close.iloc[0]), prior.close, rel_tol=1e-6
+        ):
+            raise ValueError(f"Review corporate action or revised history for {sym}")
+        additions.append(pages[pages.market_date > prior.market_date])
+        time.sleep(0.2)
+    merged = pd.concat([bars, *additions], ignore_index=True)
+    tmp = folder / "extended.tmp"
+    merged.to_csv(tmp, index=False)
+    checked, _ = sources.load(tmp)
+    if len(checked[checked.market_date == checked.market_date.max()]) < 0.8 * len(
+        cfg["symbols"]
+    ):
+        raise ValueError("Insufficient coverage at end of history")
+    (folder / "source.sha256").write_text(meta["sha256"], encoding="ascii")
+    tmp.replace(cache)
+    return checked
+
+
+def build_signals(bars, cfg, folder):
+    model = Signals(bars, cfg)
+    rank = model.ranking()
+    rank.to_csv(folder / "ranking.csv")
+    return {
+        "asof": rank["asof"].iloc[0],
+        "defensive": bool(rank.defensive.iloc[0]),
+        "rows": rank.to_dict("index"),
+    }

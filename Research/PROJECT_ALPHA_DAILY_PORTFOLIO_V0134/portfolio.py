@@ -23,7 +23,7 @@ ADAPTIVE = "walk_forward"
 class Market:
     """All time windows run on a common weekday calendar. No price fills for signals."""
 
-    def __init__(self, bars):
+    def __init__(self, bars, min_turnover=MIN_TURNOVER):
         def panel(field):
             return bars.pivot(index="market_date", columns="symbol", values=field).astype(float)
 
@@ -55,7 +55,7 @@ class Market:
         eligible = (
             c.notna().rolling(121).sum().ge(115)
             & extreme.rolling(121).max().eq(0)
-            & (self.adv >= MIN_TURNOVER)
+            & (self.adv >= min_turnover)
         )
         for values in factors.values():
             eligible &= np.isfinite(values)
@@ -96,14 +96,14 @@ class Market:
         return out
 
 
-def execute(cash, shares, goal, opening, fee, capacity, lot):
+def execute(cash, shares, goal, opening, fee, capacity, lot, sell_fee=None):
     """Sell before buying. No missing-open substitutions, borrowing or shorting."""
     price = np.nan_to_num(opening, nan=0.0)
     bound = np.floor(capacity / np.where(price > 0, price, np.inf) / lot) * lot
     sell = np.minimum(np.maximum(shares - goal, 0), bound)
     buy = np.minimum(np.maximum(goal - shares, 0), bound)
     proceeds = np.dot(sell, price)
-    cash += proceeds * (1 - fee)
+    cash += proceeds * (1 - (fee if sell_fee is None else sell_fee))
     cost = np.dot(buy, price) * (1 + fee)
     if cost > cash:
         buy = np.floor(buy * (cash / cost) / lot) * lot
@@ -114,11 +114,16 @@ def execute(cash, shares, goal, opening, fee, capacity, lot):
     return max(0.0, cash), buy - sell, spent + proceeds
 
 
-def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD):
+def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD, side_bps=None):
     """Close decision -> following market open. Unfilled buys expire after one open."""
     if not (0 <= bps < 10000) or lot < 1:
         raise ValueError("Invalid cost/lot")
-    fee = bps / 20000
+    fee = sell_fee = bps / 20000
+    if side_bps is not None:
+        buy_bps, sell_bps = side_bps
+        if min(side_bps) < 0 or not math.isclose(buy_bps + sell_bps, bps):
+            raise ValueError("Invalid side costs")
+        fee, sell_fee = buy_bps / 10000, sell_bps / 10000
     shares = np.zeros(len(m.symbols))
     stale = np.zeros_like(shares, dtype=int)
     cash = CAPITAL
@@ -142,7 +147,7 @@ def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD):
                 incidents.append((day, m.symbols[j], "SCALE" if broken[j] else "STALE", loss))
             shares[problem] = 0
             goal[problem] = 0
-        turnover = 0.0
+        turnover = charged = 0.0
         if t - 1 in weights or pending:
             if t - 1 in weights:
                 decision = m.dates[t - 1]
@@ -155,13 +160,23 @@ def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD):
             cap = m.adv[t - 1] * PARTICIPATION
             # A sell retry after a long halt uses the last known active turnover.
             cap = np.where((shares > goal) & (cap == 0), last_cap, cap)
-            cash, delta, turnover = execute(cash, shares, goal, m.open[t], fee, cap, lot)
+            cash, delta, turnover = execute(cash, shares, goal, m.open[t], fee, cap, lot, sell_fee)
+            if turnover > 0:
+                amount = np.nan_to_num(m.open[t]) * delta
+                charged = np.maximum(amount, 0).sum() * fee - np.minimum(amount, 0).sum() * sell_fee
             shares += delta
             if record:
                 for j in np.flatnonzero(delta):
                     price = m.open[t, j]
                     trades.append(
-                        (decision, day, m.symbols[j], delta[j], price, fee * abs(delta[j]) * price)
+                        (
+                            decision,
+                            day,
+                            m.symbols[j],
+                            delta[j],
+                            price,
+                            (fee if delta[j] > 0 else sell_fee) * abs(delta[j]) * price,
+                        )
                     )
             goal = np.minimum(goal, shares)
             pending = (shares > goal).any()
@@ -173,7 +188,7 @@ def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD):
             shares[j] = goal[j] = 0
         gross = np.dot(shares, m.mark[t])
         # Daily estimated liquidation value includes the unpaid exit cost.
-        equity = cash + gross * (1 - fee)
+        equity = cash + gross * (1 - sell_fee)
         if equity <= 0 or not np.isfinite(equity):
             raise ArithmeticError("Invalid portfolio equity")
         daily.append(
@@ -182,7 +197,7 @@ def simulate(m, weights, bps, *, record=False, lot=1, stale_limit=PERIOD):
                 cash,
                 gross,
                 turnover,
-                turnover * fee,
+                charged,
                 impaired,
                 int((shares > 0).sum()),
                 int((missing & (shares > 0)).sum()),
