@@ -41,6 +41,7 @@ _TIMEOUTS = (
     "TIMEOUT_BEFORE_TLS",
     "TIMEOUT_BEFORE_RESPONSE",
     "TIMEOUT_BODY",
+    "TIMEOUT_NO_HTTP_STATUS",
 )
 _ISS = re.compile(
     r"https://iss\.moex\.com/iss/(?:sitenews(?:/[0-9]{1,14})?\.json\?iss\.meta=off"
@@ -184,6 +185,11 @@ def _curl(url, exe):
                             default=0,
                         )
                     ]
+                    # A proxy can start transferring its CONNECT response before
+                    # TLS completes. Without a final HTTP status, the body
+                    # of the news feed has not been established.
+                    if reason == "TIMEOUT_BODY" and fields[0] == b"000":
+                        reason = "TIMEOUT_NO_HTTP_STATUS"
                 except ValueError:
                     pass
             raise OSError(reason)

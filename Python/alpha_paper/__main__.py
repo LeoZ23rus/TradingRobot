@@ -149,7 +149,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0141 NET | V0140 NEWS | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0142 NEWS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -262,6 +262,7 @@ def consume(
             else ["OFFLINE" if offline else "WAITING"],
             network_version=141,
             news_version=140,
+            news_context_version=142,
             news_valid_until=(news or {}).get("valid_until"),
             news_warnings=(news or {}).get("warnings", {}),
             news_health=(news or {}).get("health", {}),
@@ -270,6 +271,13 @@ def consume(
                 r
                 for r in (news or {}).get("events", [])
                 if (r["review"] or r["system"]) and r["expires"] > now
+            ],
+            news_entries=[
+                r
+                for r in (news or {}).get("events", [])
+                if not (r["review"] or r["system"])
+                and r.get("risk_symbols")
+                and r["expires"] > now
             ],
             fresh_books=sum(
                 valid_book(b, now, c) for b in tick.get("books", {}).values()

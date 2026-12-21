@@ -14,6 +14,13 @@ LAB_REL = Path("TradingRobotData") / "paper_v0135"
 RESERVE_REL = LAB_REL / "reserve_v0136"
 LABELS = {
     "SANCTIONS": "санкции",
+    "SANCTION_SCHEDULE": "подтверждён прежний срок, факт вступления в силу требует проверки",
+    "VERIFY_SANCTIONS": "проверьте, объявлены ли новые меры",
+    "CORPORATE": "корпоративное событие",
+    "REPORT": "отчётность",
+    "PLACEMENT": "размещение акций",
+    "MARGIN": "параметры риска",
+    "DISTRESS": "финансовые затруднения",
     "GEOPOLITICS": "геополитика",
     "HALT": "приостановка торгов",
     "OPERATIONS": "операционный риск",
@@ -45,6 +52,46 @@ def _codes(values):
     return [_text(value, 48) for value in values]
 
 
+def feed_summary(status, stamp):
+    """Read only saved source flags. A healthy ISS alone is insufficient."""
+    health = status.get("news_health") or {}
+    if not health:
+        return None
+    counts = status.get("news_counts", {})
+    required = ("ISS", "CBR", "CBR_PRESS")
+    outlets = ("INTERFAX", "RBC", "PRIME", "FINAM")
+    confirmed = [
+        name
+        for name in (*required, *outlets)
+        if name in health
+        and health[name].get("error", "WAITING") is None
+        and counts.get(name, 0) > 0
+    ]
+    expiry = status.get("news_valid_until")
+    current = (
+        isinstance(expiry, (float, int))
+        and math.isfinite(expiry)
+        and expiry >= stamp
+        and status.get("news_errors") == {}
+        and all(name in confirmed for name in required)
+        and any(name in confirmed for name in outlets)
+    )
+    return {
+        "confirmed": current,
+        "mandatory": {name: name in confirmed for name in required},
+        "media": [name for name in outlets if name in confirmed],
+    }
+
+
+def feed_line(summary):
+    sources = " | ".join(
+        key + (" OK" if ok else " —") for key, ok in summary["mandatory"].items()
+    )
+    media = ", ".join(summary["media"]) or "—"
+    mark = "проверка пройдена" if summary["confirmed"] else "свежесть не подтверждена"
+    return f"Ленты на момент снимка · {mark} | {sources} | СМИ {media}"
+
+
 def explain(status, now=None):
     """Only the saved review list can explain an earlier decision, not a new RSS poll."""
     now = time.time() if now is None else now
@@ -58,7 +105,9 @@ def explain(status, now=None):
     if not isinstance(market, bool) or not isinstance(halt, bool):
         raise TypeError("Invalid market state")
     drivers = []
-    for item in status["news_review"]:
+    issuer_drivers = []
+    blocked = _codes(limits.get("blocked", []))
+    for item in status["news_review"] + status.get("news_entries", []):
         published, received, expires = (
             item[k] for k in ("published", "received", "expires")
         )
@@ -71,7 +120,12 @@ def explain(status, now=None):
             continue
         # Same market flags as news.effects. A modern REVIEW alone is advisory.
         system = item["system"] or ("action" not in item and item["review"])
-        if not ((market and system) or (halt and item.get("market_halt"))):
+        market_driver = (market and system) or (halt and item.get("market_halt"))
+        risk = item.get(
+            "risk_symbols", item.get("symbols", []) if item.get("flags") else []
+        )
+        tickers = sorted(set(blocked).intersection(_codes(risk)))
+        if not (market_driver or tickers):
             continue
         labels = _codes(item.get("flags", [])) + _codes(item.get("review_reasons", []))
         if "action" not in item:
@@ -81,8 +135,10 @@ def explain(status, now=None):
             or item.get("halt_symbols")
             or item.get("action") == "BLOCK_INSTRUMENT"
         )
-        drivers.append(
+        target = drivers if market_driver else issuer_drivers
+        target.append(
             {
+                "tickers": tickers,
                 "source": _text(item.get("source", "UNKNOWN"), 36),
                 "title": _text(item.get("title") or "Заголовок отсутствует"),
                 "action": _text(item.get("action", "LEGACY_REVIEW"), 40),
@@ -100,8 +156,10 @@ def explain(status, now=None):
         "reason": _text(status["reason"], 48),
         "market": market,
         "market_halt": halt,
-        "blocked_entries": _codes(limits.get("blocked", [])),
+        "blocked_entries": blocked,
         "drivers": drivers,
+        "issuer_drivers": issuer_drivers,
+        "feeds": feed_summary(status, at),
     }
 
 
@@ -115,8 +173,20 @@ def lines(report, limit=None):
         or report["reason"] in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}
     ):
         yield "Причина не подтверждена в этом снимке. Дождитесь нового снимка и повторите проверку."
-    for row in drivers[:limit]:
-        yield f"{row['source']} · {row['published_msk']} МСК · {row['title']}"
+    if drivers:
+        yield (
+            "Дополнительное ограничение по рынку"
+            if report["reason"] not in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}
+            else "Основания ограничения по рынку"
+        )
+    rows = drivers[:limit]
+    if limit is None:
+        rows += report["issuer_drivers"]
+    for i, row in enumerate(rows):
+        if i == len(drivers):
+            yield "Запреты по отдельным инструментам"
+        tickers = (", ".join(row["tickers"]) + " · ") if row["tickers"] else ""
+        yield f"{tickers}{row['source']} · {row['published_msk']} МСК · {row['title']}"
         labels = ", ".join(LABELS.get(k, k) for k in row["flags"]) or row["action"]
         expiry = (
             "требуется подтверждение возобновления"
@@ -124,13 +194,43 @@ def lines(report, limit=None):
             else "срок до " + row["expires_msk"] + " МСК"
         )
         yield f"  {labels} | Получено {row['received_msk']} | {expiry}"
+    if limit is None:
+        explained = {sym for row in rows for sym in row["tickers"]}
+        missing = sorted(set(report["blocked_entries"]) - explained)
+        if missing:
+            yield "Нет подтверждённой расшифровки по " + ", ".join(missing)
     if limit and len(drivers) > limit:
         yield f"Ещё событий {len(drivers) - limit}. Полный список в WHY_PAUSED.cmd."
 
 
 def read_report(folder):
     data = json.loads((folder / "status.json").read_text(encoding="utf-8-sig"))
-    return explain(data)
+    report = explain(data)
+    # V0141 omitted ordinary single-name blocks from news_review. Only
+    # supplement these from the corresponding poll, never from CHECK_NEWS.
+    if (
+        "news_entries" in data
+        or not report["blocked_entries"]
+        or not data.get("news_health")
+    ):
+        return report
+    try:
+        cache = json.loads((folder / "news.json").read_text(encoding="utf-8-sig"))
+        if (
+            cache["health"] != data["news_health"]
+            or cache["counts"] != data["news_counts"]
+            or cache["valid_until"] != data["news_valid_until"]
+            or not cache["asof"] < datetime.fromisoformat(data["clock"]).timestamp() + 1
+        ):
+            return report
+        extra = [
+            row
+            for row in cache["events"]
+            if not (row["review"] or row["system"]) and row.get("risk_symbols")
+        ]
+        return explain({**data, "news_entries": extra})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return report
 
 
 def show(folder, write=False):
@@ -140,6 +240,10 @@ def show(folder, write=False):
         print("Не удалось прочитать status.json. Проверьте папку и работу PAPER.")
         return 1
     print(f"Снимок PAPER {report['snapshot_msk']} МСК | Решение {report['reason']}")
+    if report["reason"] == "OUTSIDE_MAIN_SESSION":
+        print("Вне окна PAPER. Робот работает по будням с 10:05 до 18:35 МСК.")
+    if report["feeds"]:
+        print(feed_line(report["feeds"]))
     print(
         "Ограничение по рынку",
         "ДА" if report["market"] or report["market_halt"] else "НЕТ",
@@ -243,7 +347,7 @@ def main():
             if folders:
                 print("Найдено несколько снимков PAPER. Выберите рабочую папку.")
             else:
-                print("Не удалось найти status.json для PAPER.")
+                print("Выберите расположение снимка PAPER.")
             print("Перетащите START_RESERVE.cmd из рабочей папки на файл диагностики.")
             if (
                 args.path

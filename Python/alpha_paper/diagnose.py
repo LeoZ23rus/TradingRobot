@@ -12,7 +12,7 @@ from pathlib import Path
 from .clock import in_window, link_error
 from .engine import fill_rate, valid_book, valid_index
 from .feeds import snapshot
-from .market_reason import explain, lines
+from .market_reason import explain, feed_line, feed_summary, lines
 from .model import LAB, config
 from .news import MSK
 
@@ -296,8 +296,10 @@ def news_details(status):
         else "в процессе"
     )
     state = issued.get("error") or "OK"
+    summary = feed_summary(status, now)
     lines = [
-        f"ISS {state} | Последний успех {last_time} | Сбоев подряд {issued.get('failures', 0)} | Проверка {next_time}"
+        feed_line(summary),
+        f"ISS {state} | Последний успех {last_time} | Сбоев подряд {issued.get('failures', 0)} | Проверка {next_time}",
     ]
     for name, row in status["news_health"].items():
         trace = row.get("attempts", [])
@@ -345,15 +347,19 @@ def display(status):
                     print(f"  {sym}  {row['break_even_bid']:.6g} ₽ за единицу | {gap}")
     for message in news_details(status):
         print(message)
-    if status.get("news_limits"):
-        limits = status["news_limits"]
+    limits = status.get("news_limits") or {}
+    if limits:
         print(
-            "Новости V0140 | Запрет входа",
+            "Новости V0142 | Запрет входа",
             ", ".join(limits["blocked"]) or "—",
             "| Остановка",
             ", ".join(limits["halted"]) or "—",
         )
-    if code in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}:
+    if (
+        code in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}
+        or limits.get("market")
+        or limits.get("market_halt")
+    ):
         try:
             for message in lines(explain(status), limit=3):
                 print(message)
@@ -369,9 +375,7 @@ def display(status):
     if status.get("news_warnings"):
         print("Резервные ленты", status["news_warnings"])
         if not status["news_errors"]:
-            print(
-                "Новостных источников достаточно. Предупреждение не блокирует связь с QUIK."
-            )
+            print("Предупреждение резервной ленты не блокирует связь с QUIK.")
     if status.get("comparison"):
         for name, row in status["comparison"].items():
             print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}")

@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .diagnose import attempt_line
-from .market_reason import show
+from .market_reason import local_time, show
 from .model import config
 from .news import classify, effects
 from .news_stream import NewsStream
@@ -64,7 +64,7 @@ def paper_source_summary(folder):
         if not stamp.tzinfo:
             return None
         rows = {}
-        for name in ("ISS", "CBR", "CBR_PRESS", "RBC"):
+        for name in ("ISS", "CBR", "CBR_PRESS", "RBC", "PRIME", "INTERFAX", "FINAM"):
             row = data["news_health"].get(name)
             if row:
                 checked = row.get("finished_at")
@@ -89,7 +89,7 @@ def run(text=None, report=None):
     stream = NewsStream(config())
     with ThreadPoolExecutor(8) as pool:
         feed = stream.collect(stream.schedule(pool, time.time(), wait=True), None)
-    print("PROJECT ALPHA V0141 · Разовая проверка новостей · PAPER")
+    print("PROJECT ALPHA V0142 · Разовая проверка новостей · PAPER")
     if report:
         try:
             report.parent.mkdir(exist_ok=True, parents=True)
@@ -114,7 +114,7 @@ def run(text=None, report=None):
                         for k, v in saved["sources"].items()
                     ),
                 )
-            print("Отдельная проверка сейчас")
+    print("Разовый опрос завершён", local_time(feed["asof"]), "МСК")
     for name, row in feed["health"].items():
         print(
             f"{name:<12} {feed['counts'][name]:>3} записей  |  возраст последней, ч  {row['age_hours'] if row['age_hours'] is not None else '—'}  |  {row['error'] or 'OK'}"
@@ -122,10 +122,17 @@ def run(text=None, report=None):
         if row.get("attempts"):
             print("  " + attempt_line(row["attempts"]))
     print("Уникальных заголовков за сутки", feed["stories"])
-    print(
-        "Только в разовой выборке",
-        json.dumps(effects(feed, time.time()), ensure_ascii=False),
-    )
+    if feed["errors"]:
+        print("Разовая выборка неполна. По ней нельзя исключить ограничения.")
+        if not any(feed["counts"].values()):
+            print(
+                "Ни одна лента не вернула записей. Проверьте доступ к ISS и ЦБ через текущее соединение и VPN."
+            )
+    else:
+        print(
+            "Только в разовой выборке",
+            json.dumps(effects(feed, feed["asof"]), ensure_ascii=False),
+        )
     for row in sorted(feed["events"], key=lambda r: r["published"], reverse=True):
         if row["action"] in ("MARKET_CAUTION", "BLOCK_ENTRY", "BLOCK_INSTRUMENT"):
             print(
@@ -138,7 +145,9 @@ def run(text=None, report=None):
         print("Решение работающего робота учитывает ранее полученные события.")
         show(report.parent / "reserve_v0136")
     if feed["errors"]:
-        print("NEWS_UNAVAILABLE · Не пройдена проверка источников", feed["errors"])
+        print(
+            "NEWS_UNAVAILABLE · Не пройдена разовая проверка источников", feed["errors"]
+        )
         if "ISS" in feed["errors"]:
             print(
                 "В запущенном роботе повтор ISS автоматический. Не перезапускайте QUIK из-за сбоя новостей."

@@ -133,8 +133,23 @@ DIRECTION_UP = re.compile(
 POLICY = re.compile(
     r"повыс\w*|подня\w*|сниз\w*|пониз\w*|сохран\w*|установил|изменил\w*|оставил\w*|решени\w* по"
 )
-SANCTION_ACTION = re.compile(
+# Keep the earlier risk envelope during forward validation. A legacy match
+# alone is evidence for review only, never a claim that measures took effect.
+_V141_SANCTION_RISK = re.compile(
     r"(?:нов\w+|вве[лсд]\w*|принял\w*|расшир\w*|ввод\w*|утверд\w*|налож\w*|подпал\w*|попал\w*|включ\w*|продл\w*|объявил\w*)(?: [а-яa-z0-9-]+){0,4} (?:санкци|эмбарго|sdn)|(?:санкци|эмбарго)\w* (?:введен|вступил|распростран)|заблокир\w* актив|замороз\w* актив"
+)
+SANCTION_ACTION = re.compile(
+    r"\b(?:нов(?:ые|ая|ый|ое|ых|ым|ыми|ого|ую|ой)|ввел[аио]?|ввод(?:ит|ят|им|ятся|ится)|"
+    r"введен(?:ы|а|о)?|принял\w*|расшир\w*|утверд\w*|налож\w*|подпал\w*|попал\w*|"
+    r"включ\w*|продл\w*|объявил\w*|возобновил\w*)\b(?: [а-яa-z0-9-]+){0,4} (?:санкци|эмбарго|sdn)|"
+    r"\b(?:санкции|эмбарго) (?:против|в отношении) (?:[а-яa-z0-9-]+ ){1,4}(?:введены|введено|вступили в силу)\b|"
+    r"\b(?:санкци|эмбарго)\w* (?:введен|вступил|распростран)|\b(?:заблокир|замороз)\w* актив"
+)
+UNCHANGED_SCHEDULE = re.compile(
+    r"\b(?:сохранил[аои]?|подтвердил[аои]?|оставил[аои]? без изменени[яй]) "
+    r"(?:(?:планов|прежн|первоначальн|объявленн|намеченн)\w* ){0,2}"
+    r"(?:срок\w*|дат[ыу]|график) (?:введения|вступления в силу|начала действия) "
+    r"(?:новых )?(?:санкци\w*|эмбарго)\b"
 )
 GEO_ACTION = re.compile(
     r"ракетн\w* удар|объяв\w* (?:частичн\w+ )?мобилизац|введ\w* военн\w+ положен|начал\w* военн\w+ действ|наруш\w* режим\w* прекращения огня"
@@ -269,8 +284,17 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
         and status == "REPORTED"
     )
     broad = re.search(r"росси|\bрф\b|москв|украин|нато|российск", claim) or symbols
+    # A date in the headline does not establish that sanctions just took effect.
+    # Do not reclassify the rest of a mixed headline as a timetable update.
+    schedule = "SANCTIONS" in tags and UNCHANGED_SCHEDULE.search(claim)
+    direct = "SANCTIONS" in tags and SANCTION_ACTION.search(
+        UNCHANGED_SCHEDULE.sub(" ", claim) if schedule else claim
+    )
+    legacy_risk = "SANCTIONS" in tags and _V141_SANCTION_RISK.search(claim)
     market_event = bool(
-        ("SANCTIONS" in tags and SANCTION_ACTION.search(claim))
+        direct
+        or schedule
+        or legacy_risk
         or ("GEOPOLITICS" in tags and GEO_ACTION.search(claim))
     )
     if re.search(r"против [^.]{0,60}из-за россии", claim) and not symbols:
@@ -306,6 +330,8 @@ def classify(title, body="", source="MANUAL", *, use_model=True):
     ):
         system = True
     reasons = []
+    if status == "REPORTED" and (schedule or legacy_risk) and not direct:
+        reasons.append("SANCTION_SCHEDULE" if schedule else "VERIFY_SANCTIONS")
     if not flags and RISK_HINT.search(focus):
         reasons.append("UNRESOLVED_RISK")
     if len(symbols) > 2:
