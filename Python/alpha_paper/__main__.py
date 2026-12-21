@@ -6,7 +6,7 @@ import argparse
 import json
 import sqlite3
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from http.client import HTTPException
 from pathlib import Path
@@ -14,13 +14,14 @@ from pathlib import Path
 from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
 from .adaptive_lab import update_challenger
-from .diagnose import describe, display, read_tick
+from .diagnose import describe, display, paper_result, read_tick
 from .engine import Account, valid_book
 from .feeds import build_signals, update_d1
 from .forward import Comparisons, log_observation
 from .model import LAB, SETTINGS, SOURCE, config
 from .news import MSK, effects, read_cache
-from .news_monitor import evaluate, poll
+from .news_monitor import evaluate
+from .news_stream import NewsStream
 from .reserve import FUND, ReserveSignals, live_inputs, reserve_config
 
 
@@ -118,7 +119,7 @@ def run(
     reserve=False,
     challenger=False,
 ):
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(10) as pool:
         return consume(
             path, folder, settings, once, reconcile, offline, pool, reserve, challenger
         )
@@ -148,16 +149,17 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0139 QUIK | V0137 NEWS | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0140 NEWS | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
-    account.audit(account.read())
+    paid = account.audit(account.read())
     comparisons = Comparisons(folder, c, challenger) if reserve else None
     feed = folder / "news.json"
     previous = read_cache(feed)
     news = None
-    last_news = last_day = 0
+    stream = NewsStream(c)
+    last_day = 0
     signals = None
     history_error = None
     current = None
@@ -174,9 +176,16 @@ def consume(
         if daily_task is not None and (daily_task.done() or once or reconcile):
             signals, history_error = daily_task.result()
             daily_task = None
-        if not offline and news_task is None and now >= last_news + 90:
-            last_news = now
-            news_task = pool.submit(poll, folder, c, news or previous)
+        if not offline and news_task is None:
+            batch = stream.schedule(pool, time.time(), wait=once or reconcile)
+            if batch:
+                news_task = pool.submit(
+                    stream.record, batch, news or previous, folder, c
+                )
+        if news_task is not None and not (once or reconcile):
+            # These downloads have returned. Do not fill on the previous batch
+            # while a possible halt is being classified or journalled.
+            wait([news_task], timeout=0.25)
         if news_task is not None and (news_task.done() or once or reconcile):
             try:
                 news = news_task.result()
@@ -194,7 +203,17 @@ def consume(
             news_task = None
         if offline:
             news = None
-        now = int(time.time())
+        elif news_task is not None and news:
+            news = {
+                **news,
+                "errors": {
+                    **news["errors"],
+                    "PROCESSING": "Проверка поступивших новостей",
+                },
+            }
+        # Event timestamps have sub-second precision. A completed poll must
+        # not appear to be from the future because the consumer rounded down.
+        now = time.time()
         tick, problem = read_tick(link, now)
         if not reserve:
             tick.get("books", {}).pop(FUND, None)
@@ -217,8 +236,10 @@ def consume(
                 "last",
             )
         }
+        paid += sum(f["cost"] for f in fills)
         summary.update(
             account="PAPER",
+            result=paper_result(s, tick, c, now, paid),
             comparison=comparisons.process(
                 tick, None if offline else signals, news, now, reconcile
             )
@@ -230,16 +251,17 @@ def consume(
             else None,
             quik=quik,
             broker_orders=0,
-            clock=datetime.fromtimestamp(now, MSK).isoformat(),
+            clock=datetime.fromtimestamp(now, MSK).isoformat(timespec="seconds"),
             d1=signals["asof"] if signals else None,
             d1_refresh_error=history_error,
             feed_error=problem,
             updating_d1=daily_task is not None,
-            updating_news=news_task is not None,
+            updating_news=news_task is not None or bool(stream.jobs),
             news_errors=news["errors"]
             if news
             else ["OFFLINE" if offline else "WAITING"],
-            news_version=137,
+            news_version=140,
+            news_valid_until=(news or {}).get("valid_until"),
             news_warnings=(news or {}).get("warnings", {}),
             news_health=(news or {}).get("health", {}),
             news_limits=effects(news, now),

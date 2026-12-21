@@ -101,6 +101,7 @@ def risk(state, tick, signals, news, c, now):
             news.get("counts", {}).get(k, 0) > 0 for k in ("ISS", "CBR", "CBR_PRESS")
         )
         or not 0 <= now - news["asof"] <= c["news_ttl_seconds"]
+        or (news.get("version") == 140 and not now <= news.get("valid_until", 0))
     ):
         return "UNKNOWN", "NEWS_UNAVAILABLE", set()
     limits = effects(news, now)
@@ -444,11 +445,13 @@ class Account:
         positions = {}
         filled = {}
         cash = s["capital"]
+        paid = 0.0
         for (row,) in self.db.execute("SELECT body FROM fills ORDER BY rowid"):
             f = json.loads(row)
             sym = f["symbol"]
             positions[sym] = positions.get(sym, 0) + f["units"]
             cash -= f["units"] * f["price"] + f["cost"]
+            paid += f["cost"]
             filled[f["id"]] = filled.get(f["id"], 0) + abs(f["units"])
             if f["id"] not in s["orders"] or positions[sym] < 0:
                 raise ValueError("Unmatched virtual receipt")
@@ -461,6 +464,7 @@ class Account:
             )
         ):
             raise ValueError("Virtual reconciliation mismatch")
+        return paid
 
     def process(self, tick, signals, news, now, reconcile=False):
         with self.db:

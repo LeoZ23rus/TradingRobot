@@ -1,4 +1,4 @@
-"""Standalone, read-only feed and classifier checks. Does not touch paper accounts."""
+"""Standalone feed and classifier checks, with an optional health report. Does not touch paper accounts."""
 
 from __future__ import annotations
 
@@ -6,20 +6,72 @@ import argparse
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from .model import config
-from .news import classify, effects, refresh
+from .news import classify, effects
+from .news_stream import NewsStream
 
 
-def run(text=None):
+def report_data(feed):
+    """Whitelist fields and coarse failure types. No URLs or account files."""
+    report = {
+        "version": 140,
+        "asof": feed["asof"],
+        "blocked_by": sorted(feed["errors"]),
+        "sources": {},
+    }
+    for name, row in feed["health"].items():
+        reason = row["error"] or "OK"
+        if "timed out" in reason.lower() or "timeout" in reason.lower():
+            reason = "TIMEOUT"
+        elif reason.startswith("TLS_CERTIFICATE"):
+            reason = "TLS_CERTIFICATE"
+        elif reason.startswith("ISS details"):
+            reason = "MISSING_DETAIL"
+        elif reason not in {
+            "OK",
+            "Future news",
+            "Stale feed",
+            "STALE_CHECK",
+            "Empty feed",
+        } and not (reason.startswith("HTTP ") and reason[5:].isdigit()):
+            reason = "SOURCE_ERROR"
+        report["sources"][name] = {
+            "status": reason,
+            "rows": feed["counts"][name],
+            "duration_s": round(row["finished_at"] - row["checked_at"], 2),
+            "age_hours": row["age_hours"],
+        }
+    return report
+
+
+def run(text=None, report=None):
     if text is not None:
         print(json.dumps(classify(text), ensure_ascii=False, indent=2))
         return 0
-    feed = refresh(config())
-    print("PROJECT ALPHA V0137 · Диагностика новостей · PAPER")
+    stream = NewsStream(config())
+    with ThreadPoolExecutor(8) as pool:
+        feed = stream.collect(stream.schedule(pool, time.time(), wait=True), None)
+    print("PROJECT ALPHA V0140 · Разовая проверка новостей · PAPER")
+    if report:
+        try:
+            report.parent.mkdir(exist_ok=True, parents=True)
+            report.write_text(
+                json.dumps(
+                    report_data(feed), ensure_ascii=False, indent=2, allow_nan=False
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print("Не удалось сохранить диагностику", exc)
+        else:
+            print("Сводка источников", report)
     for name, row in feed["health"].items():
         print(
-            f"{name:<12} {feed['counts'][name]:>3} записей  |  возраст последней, ч  {row['age_hours']}  |  {row['error'] or 'OK'}"
+            f"{name:<12} {feed['counts'][name]:>3} записей  |  возраст последней, ч  {row['age_hours'] if row['age_hours'] is not None else '—'}  |  {row['error'] or 'OK'}"
         )
     print("Уникальных заголовков за сутки", feed["stories"])
     print("Ограничения", json.dumps(effects(feed, time.time()), ensure_ascii=False))
@@ -32,7 +84,11 @@ def run(text=None):
                 row["title"][:125],
             )
     if feed["errors"]:
-        print("NEWS_UNAVAILABLE · Виртуальная торговля заблокирована", feed["errors"])
+        print("NEWS_UNAVAILABLE · Не пройдена проверка источников", feed["errors"])
+        if "ISS" in feed["errors"]:
+            print(
+                "В запущенном роботе повтор ISS автоматический. Не перезапускайте QUIK из-за сбоя новостей."
+            )
         return 2
     print("Ленты отвечают. Решение о допуске принимает Risk Manager.")
     return 0
@@ -41,6 +97,7 @@ def run(text=None):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--text")
+    p.add_argument("--report", type=Path)
     p.add_argument("--interactive", action="store_true")
     args = p.parse_args()
     if args.interactive:
@@ -52,4 +109,4 @@ if __name__ == "__main__":
                 break
             run(text)
     else:
-        sys.exit(run(args.text))
+        sys.exit(run(args.text, args.report))

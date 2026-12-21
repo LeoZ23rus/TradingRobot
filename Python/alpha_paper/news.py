@@ -9,10 +9,13 @@ import math
 import re
 import ssl
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -105,6 +108,19 @@ def windows_context():
     return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
+def retry_delay(header, now):
+    """Respect both HTTP-date and delta-seconds from the origin server."""
+    try:
+        seconds = (
+            float(header)
+            if header.isdecimal()
+            else parsedate_to_datetime(header).timestamp() - now
+        )
+        return min(86400, max(0, math.ceil(seconds)))
+    except (ValueError, TypeError, AttributeError, OverflowError, OSError):
+        return 0
+
+
 def download(url):
     if not url.startswith("https://"):
         raise ValueError("Require HTTPS")
@@ -112,8 +128,8 @@ def download(url):
     for attempt in range(2):
         try:
             with urlopen(
-                Request(url, headers={"User-Agent": "ProjectAlphaPaper/1.37"}),
-                timeout=5,
+                Request(url, headers={"User-Agent": "ProjectAlphaPaper/1.40"}),
+                timeout=8 if url == ISS else 5,
                 context=context,
             ) as response:
                 if not response.geturl().startswith("https://"):
@@ -132,8 +148,9 @@ def download(url):
                 raise ValueError(
                     "TLS_CERTIFICATE · сертификат не подтверждён, источник пропущен"
                 ) from exc
-            if attempt:
-                raise
+            # Network retries belong to the per-source scheduler. Retrying
+            # immediately would also ignore an HTTP 429/503 Retry-After.
+            raise
     raise OSError("Unavailable")
 
 
@@ -166,7 +183,7 @@ def rss_items(data):
         yield key, title, stamp, body
 
 
-def fetch(item):
+def fetch(item, *, backoff=None):
     source, url = item
     rows = []
     try:
@@ -195,6 +212,16 @@ def fetch(item):
                         if str(row["id"]) != key or not clean(row.get("body") or ""):
                             raise ValueError("Missing ISS detail")
                         body = clean(row["body"])
+                    except HTTPError as exc:
+                        # Keep the still-useful heading, but stop ordering details
+                        # if the origin is throttling or unavailable.
+                        if exc.code in (429, 503) or (exc.headers or {}).get(
+                            "Retry-After"
+                        ):
+                            rows.append((key, title, at, body))
+                            raise
+                        exc.close()
+                        failures += 1
                     except FAILURES:
                         failures += 1
                 rows.append((key, title, at, body))
@@ -205,6 +232,14 @@ def fetch(item):
         if not rows:
             raise ValueError("Empty feed")
         return source, rows, None
+    except HTTPError as exc:
+        if backoff is not None:
+            backoff["seconds"] = max(
+                90 if exc.code == 429 else 0,
+                retry_delay((exc.headers or {}).get("Retry-After", ""), time.time()),
+            )
+        exc.close()
+        return source, rows, f"HTTP {exc.code}"
     except FAILURES as exc:
         return source, rows, str(exc)[:200] or type(exc).__name__
 
@@ -331,11 +366,18 @@ def combine(answers, previous, now):
     }
 
 
+def endpoints(c):
+    return {
+        **REQUIRED,
+        **MEDIA,
+        **{f"ISSUER_{i}": url for i, url in enumerate(c["optional_issuer_rss"])},
+    }
+
+
 def refresh(c, previous=None):
-    feeds = {**REQUIRED, **MEDIA}
-    feeds.update({f"ISSUER_{i}": url for i, url in enumerate(c["optional_issuer_rss"])})
+    """One diagnostic sample. Does not modify the background scheduler."""
     with ThreadPoolExecutor(8) as pool:
-        answers = list(pool.map(fetch, feeds.items()))
+        answers = list(pool.map(fetch, endpoints(c).items()))
     return combine(answers, previous, datetime.now(MSK))
 
 

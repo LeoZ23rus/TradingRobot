@@ -30,7 +30,7 @@ HINTS = {
     "NO_FRESH_BOOKS": "Нет обновлений стакана. Проверьте права на TQBR Level II и подписку Lua.",
     "NO_SBMM_BOOK": "Резервным портфелям нужен свежий стакан SBMM. Откройте его в QUIK и проверьте подписку Level II.",
     "NO_IMOEX": "Добавьте IMOEX в текущие торги. Проверьте текущее значение и закрытие предыдущего дня в QUIK.",
-    "NEWS_UNAVAILABLE": "Есть ошибка или устарели новости. Новые входы заблокированы.",
+    "NEWS_UNAVAILABLE": "Нет подтверждения свежести новостей. Виртуальные сделки приостановлены. Открытые позиции сохраняются.",
     "TRADING_HALT": "Сообщение об остановке торгов на рынке. Проверьте первоисточник и фактический статус торгов.",
     "MARKET_NEWS_OR_REVIEW": "Событие по рынку. Новые покупки приостановлены. Смотрите news_review в status.json.",
     "NO_D1": "Ожидание дневных свечей. Проверьте d1_refresh_error в status.json.",
@@ -239,6 +239,52 @@ def check(folder, samples=1, *, reserve=False, report=False):
     return info
 
 
+def paper_result(s, tick, c, now, paid):
+    """Break down account equity without estimating an unexecuted exit."""
+    net = s["equity"] - s["capital"]
+    marked = (
+        not link_error(tick, now, c)
+        and in_window(tick["at"])
+        and in_window(now)
+        and s["last"] == tick["at"]
+        and all(
+            valid_book(tick.get("books", {}).get(k), now, c)
+            and qty % tick["books"][k]["lot"] == 0
+            for k, qty in s["positions"].items()
+        )
+    )
+    return {
+        "net": net,
+        "gross": net + paid,
+        "cost": paid,
+        "realized": s["net_realized"],
+        "open": net - s["net_realized"],
+        "current": marked or not s["positions"],
+    }
+
+
+def news_details(status):
+    issued = status.get("news_health", {}).get("ISS", {})
+    if not issued:
+        return []
+    now = datetime.fromisoformat(status["clock"]).timestamp()
+    last = issued.get("last_ok")
+    last_time = datetime.fromtimestamp(last, MSK).strftime("%H:%M:%S") if last else "—"
+    check = issued.get("next_check")
+    next_time = (
+        datetime.fromtimestamp(check, MSK).strftime("%H:%M:%S")
+        if check and check > now
+        else "в процессе"
+    )
+    state = issued.get("error") or "OK"
+    lines = [
+        f"ISS {state} | Последний успех {last_time} | Сбоев подряд {issued.get('failures', 0)} | Проверка {next_time}"
+    ]
+    if status["reason"] == "NEWS_UNAVAILABLE" and not status["news_errors"]:
+        lines.append("Срок действия проверки новостей истёк. Ожидание свежих данных.")
+    return lines
+
+
 def display(status):
     code = status["reason"]
     print(
@@ -250,10 +296,25 @@ def display(status):
     print(
         f"D1 {status['d1'] or '—'} | ISS {status['news_counts'].get('ISS', 0)} | Позиций {len(status['positions'])} | Активных заявок {len(status['open_orders'])}"
     )
+    if status.get("result"):
+        result = status["result"]
+        label = "Итог PAPER" if result["current"] else "Последняя оценка PAPER"
+        print(
+            f"{label} {result['net']:+,.2f} ₽ | До расходов {result['gross']:+,.2f} ₽ | Учтённые расходы {result['cost']:,.2f} ₽"
+        )
+        if status["positions"]:
+            holdings = ", ".join(
+                f"{sym} × {qty:g}" for sym, qty in sorted(status["positions"].items())
+            )
+            print(
+                f"{holdings} | Открытые {result['open']:+,.2f} ₽ | Реализовано {result['realized']:+,.2f} ₽"
+            )
+    for message in news_details(status):
+        print(message)
     if status.get("news_limits"):
         limits = status["news_limits"]
         print(
-            "Новости V0137 | Запрет входа",
+            "Новости V0140 | Запрет входа",
             ", ".join(limits["blocked"]) or "—",
             "| Остановка",
             ", ".join(limits["halted"]) or "—",
