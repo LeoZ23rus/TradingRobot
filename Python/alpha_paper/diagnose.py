@@ -1,17 +1,16 @@
-"""Read-only status check. No trading logic, writes or network access."""
+"""Local feed diagnostics. Only --report writes a file. No network access."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import time
 from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 
 from .clock import in_window, link_error
-from .engine import valid_book
+from .engine import valid_book, valid_index
 from .feeds import snapshot
 from .model import LAB, config
 from .news import MSK
@@ -29,8 +28,8 @@ HINTS = {
     "SERVER_TIME_MISMATCH": "Разница с сервером больше 10 секунд. Проверьте синхронизацию часов Windows и соединение.",
     "QUIK_TIME_UNAVAILABLE": "QUIK не передал корректные дату и время. Проверьте подключение.",
     "NO_FRESH_BOOKS": "Нет обновлений стакана. Проверьте права на TQBR Level II и подписку Lua.",
-    "NO_SBMM_BOOK": "Нет свежего стакана SBMM. Проверьте подписку на TQTF и новую версию Lua.",
-    "NO_IMOEX": "Не получено изменение IMOEX. Проверьте доступ к INDX, LAST и PREVPRICE.",
+    "NO_SBMM_BOOK": "Резервным портфелям нужен свежий стакан SBMM. Откройте его в QUIK и проверьте подписку Level II.",
+    "NO_IMOEX": "Добавьте IMOEX в текущие торги. Проверьте текущее значение и закрытие предыдущего дня в QUIK.",
     "NEWS_UNAVAILABLE": "Есть ошибка или устарели новости. Новые входы заблокированы.",
     "TRADING_HALT": "Сообщение об остановке торгов на рынке. Проверьте первоисточник и фактический статус торгов.",
     "MARKET_NEWS_OR_REVIEW": "Событие по рынку. Новые покупки приостановлены. Смотрите news_review в status.json.",
@@ -59,6 +58,14 @@ def describe(tick, now, c):
             "subscribed",
             "requested",
             "book_status",
+            "fund_class",
+            "index_class",
+            "matched_classes",
+            "index_pair",
+            "index_current",
+            "index_close",
+            "index_status",
+            "index_at",
             "connected",
             "trade_date",
             "server_time",
@@ -69,25 +76,33 @@ def describe(tick, now, c):
     }
     issue = link_error(tick, now, c)
     fresh = sum(valid_book(b, now, c) for b in books.values())
+    sbmm = valid_book(books.get("SBMM"), now, c)
+    imoex = valid_index(tick, now, c)
+    blockers = []
     if not issue:
         if not in_window(now) or not in_window(tick["at"]):
             issue = "OUTSIDE_MAIN_SESSION"
-        elif not fresh:
-            issue = "NO_FRESH_BOOKS"
-        elif c.get("_reserve") and not valid_book(books.get("SBMM"), now, c):
-            issue = "NO_SBMM_BOOK"
-        elif tick.get("index") is None or not math.isfinite(tick["index"]):
-            issue = "NO_IMOEX"
+        else:
+            if not fresh:
+                blockers.append("NO_FRESH_BOOKS")
+            if c.get("_reserve") and not sbmm:
+                blockers.append("NO_SBMM_BOOK")
+            if not imoex:
+                blockers.append("NO_IMOEX")
+    if result["index_status"] == "OK" and not imoex:
+        result["index_status"] = "STALE"
     result.update(
         age_seconds=None
         if tick.get("error") in ("NO_SNAPSHOT", "INVALID_SNAPSHOT")
         else now - tick["at"],
         session_open=in_window(now),
-        imoex=tick.get("index") is not None and math.isfinite(tick["index"]),
+        imoex=imoex,
+        index_move=tick["index"] if imoex else None,
+        blockers=[issue] if issue else blockers,
         books=fresh,
         sber=valid_book(books.get("SBER"), now, c),
-        sbmm=valid_book(books.get("SBMM"), now, c),
-        link_status=issue or "FEED_OK",
+        sbmm=sbmm,
+        link_status=issue or (blockers[0] if blockers else "FEED_OK"),
     )
     return result
 
@@ -106,7 +121,7 @@ def line(telemetry):
     return (
         f"QUIK {label} | Дата торгов {x['trade_date'] or '—'} | "
         f"Сервер {x['server_time'] or '—'} | Разница {x['skew_seconds'] if x['skew_seconds'] is not None else '—'} с | "
-        f"Стаканы {x['books']} | SBER {'OK' if x['sber'] else '—'} | SBMM {'OK' if x['sbmm'] else '—'}"
+        f"Стаканы {x['books']} | SBER {'OK' if x['sber'] else '—'} | SBMM {'OK' if x['sbmm'] else '—'} | IMOEX {'OK' if x['imoex'] else '—'}"
     )
 
 
@@ -119,12 +134,21 @@ BOOK_HINTS = {
 }
 
 
+INDEX_HINTS = {
+    "NO_VALUES": "нет значений обеих пар полей",
+    "NO_CURRENT": "нет текущего значения",
+    "NO_CLOSE": "нет предыдущего закрытия",
+    "WAIT_PARAM": "ожидание первого обновления IMOEX",
+    "STALE": "нет свежего обновления IMOEX",
+}
+
+
 def details(info):
     parts = []
     if info.get("bridge"):
-        version = (
-            "V0138" if info["bridge"] == "ALPHA_V0138" else "старый формат V0135–V0137"
-        )
+        version = info["bridge"].removeprefix("ALPHA_")
+        if version == "V0135":
+            version = "старый формат V0135–V0137"
         msg = f"Lua {version} | Снимок {info['age_seconds']} с"
         if info.get("connection_result"):
             msg += f" | isConnected() {info['connection_result']}"
@@ -139,14 +163,39 @@ def details(info):
         for s, reason in (info.get("book_status") or {}).items():
             if reason in BOOK_HINTS:
                 parts.append(s + " — " + BOOK_HINTS[reason])
-        if not info["imoex"]:
+        if info.get("index_class"):
+            matches = info["matched_classes"]
             parts.append(
-                "IMOEX — пока нет текущего значения или цены предыдущего закрытия."
+                f"SBMM {info['fund_class']} | IMOEX {info['index_class']} | {info['index_pair']} | "
+                f"{info['index_current'] or '—'} / {info['index_close'] or '—'}"
+            )
+            if info["imoex"]:
+                parts.append(f"Изменение IMOEX {info['index_move']:+.2%}")
+            else:
+                parts.append(
+                    "IMOEX — "
+                    + INDEX_HINTS.get(info["index_status"], "нет подтверждения")
+                )
+            for name, selected in (
+                ("SBMM", info["fund_class"]),
+                ("IMOEX", info["index_class"]),
+            ):
+                if selected not in matches[name]:
+                    parts.append(
+                        f"{name} — найденные классы в QUIK — {', '.join(matches[name]) or 'нет совпадений'}"
+                    )
+        elif not info["imoex"]:
+            parts.append(
+                "IMOEX — для проверки полей запустите Lua V0139 из этой же папки."
+            )
+        if len(info.get("blockers", [])) > 1:
+            parts.append(
+                "Одновременно отсутствуют данные — " + ", ".join(info["blockers"])
             )
     return parts
 
 
-def check(folder, samples=1, *, reserve=False):
+def check(folder, samples=1, *, reserve=False, report=False):
     c = {**config(), "_reserve": reserve}
     stamps = []
     for i in range(samples):
@@ -170,12 +219,23 @@ def check(folder, samples=1, *, reserve=False):
             print(
                 "За время проверки обновления не замечены. Проверьте запущенный скрипт и папку."
             )
+    body = json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False)
+    print(body)
+    if report:
+        path = folder / "QUIK_REPORT.json"
+        try:
+            path.write_text(body + "\n", encoding="utf-8")
+        except OSError as exc:
+            print("Не удалось сохранить диагностику", exc)
+        else:
+            print("Отчёт записан в", path)
+    print(line(info))
     for msg in details(info):
         print(msg)
-    print(info["link_status"], HINTS.get(info["link_status"], ""))
+    for code in info["blockers"] or [info["link_status"]]:
+        print(code, HINTS.get(code, ""))
     if problem:
         print(problem)
-    print(json.dumps(info, ensure_ascii=False, indent=2))
     return info
 
 
@@ -223,4 +283,5 @@ if __name__ == "__main__":
     p.add_argument("folder", nargs="?", type=Path, default=LAB)
     p.add_argument("--samples", type=int, choices=range(1, 31), default=1)
     p.add_argument("--reserve", action="store_true")
+    p.add_argument("--report", action="store_true")
     check(**vars(p.parse_args()))

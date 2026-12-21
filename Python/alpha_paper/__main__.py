@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -149,7 +148,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0138 QUIK | V0137 NEWS | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0139 QUIK | V0137 NEWS | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -252,9 +251,7 @@ def consume(
             fresh_books=sum(
                 valid_book(b, now, c) for b in tick.get("books", {}).values()
             ),
-            index_move=tick.get("index")
-            if math.isfinite(tick.get("index") or 0)
-            else None,
+            index_move=quik["index_move"],
             news_counts=news["counts"] if news else {},
             vetoes=s.get("vetoes", {}),
             open_orders=[

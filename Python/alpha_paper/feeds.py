@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -22,6 +23,54 @@ OFFLINE = {"NUMBER_0", "FALSE", "STRING_0", "TRANSITION", "ERROR", "UNKNOWN"}
 BOOK_STATES = {"OK", "STALE", "WAIT_QUOTE", "NO_DEPTH", "NO_LOT", "NO_SUB", "OFF"}
 
 
+def _index_report(tick, details, change):
+    fund, idx, funds, indices, pair, current, close, state, stamp = details
+    classes = {
+        "SBMM": funds.split(",") if funds else [],
+        "IMOEX": indices.split(",") if indices else [],
+    }
+    if fund not in {"TQTF", "TQIF", "TQBR"} or not ("IND" in idx or "NDX" in idx):
+        raise ValueError("Unexpected market class")
+    for name in (idx, *classes["SBMM"], *classes["IMOEX"]):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name):
+            raise ValueError("Invalid instrument class")
+    if not tick["connected"]:
+        if state != "OFF" or any((pair, current, close, stamp, change)):
+            raise ValueError("Offline index data")
+    else:
+        if pair not in {"CURRENTVALUE/LASTVALUE", "LAST/PREVPRICE"}:
+            raise ValueError("Unexpected IMOEX parameter pair")
+        for v in (current, close):
+            if v and not 0 < float(v) < math.inf:
+                raise ValueError("Invalid IMOEX level")
+        if not current or not close:
+            expected = "NO_CLOSE" if current else "NO_CURRENT" if close else "NO_VALUES"
+        elif not stamp:
+            expected = "WAIT_PARAM"
+        elif not 0 <= tick["at"] - int(stamp) <= 15:
+            expected = "STALE"
+        else:
+            expected = "OK"
+        if state != expected or bool(change) != (state == "OK"):
+            raise ValueError("Inconsistent IMOEX status")
+        if change:
+            move = float(current) / float(close) - 1
+            if not math.isfinite(move) or not math.isclose(
+                float(change), move, abs_tol=1e-11
+            ):
+                raise ValueError("Inconsistent IMOEX change")
+    tick.update(
+        fund_class=fund,
+        index_class=idx,
+        matched_classes=classes,
+        index_pair=pair or None,
+        index_current=float(current) if current else None,
+        index_close=float(close) if close else None,
+        index_at=int(stamp) if stamp else None,
+        index_status=state,
+    )
+
+
 def snapshot(path, now):
     # QLua on Windows unlinks the previous file just before replacing it.
     for attempt in range(3):
@@ -35,7 +84,11 @@ def snapshot(path, now):
     if len(lines) < 2 or lines[-1] != "END":
         raise ValueError("Incomplete QLua snapshot")
     version, stamp, online, day, clock, change, *details = lines[0].split(";")
-    if online not in ("0", "1") or version not in ("ALPHA_V0135", "ALPHA_V0138"):
+    if online not in ("0", "1") or version not in (
+        "ALPHA_V0135",
+        "ALPHA_V0138",
+        "ALPHA_V0139",
+    ):
         raise ValueError("Unexpected format")
     tick = {
         "at": int(stamp),
@@ -44,8 +97,12 @@ def snapshot(path, now):
         "index": None,
         "bridge": version,
     }
-    if version == "ALPHA_V0138":
-        raw, sber, sbmm, subscribed, total = details
+    if version in ("ALPHA_V0138", "ALPHA_V0139"):
+        raw, sber, sbmm, subscribed, total, *extra = details
+        if version == "ALPHA_V0139":
+            _index_report(tick, extra, change)
+        elif extra:
+            raise ValueError("Unexpected bridge fields")
         if raw not in (ONLINE if tick["connected"] else OFFLINE):
             raise ValueError("Inconsistent connection state")
         if {sber, sbmm} - BOOK_STATES or not 0 <= int(subscribed) <= int(total) <= 101:
@@ -84,7 +141,7 @@ def snapshot(path, now):
             "ask": float(ask),
             "ask_lots": float(aq),
         }
-    if version == "ALPHA_V0138" and (
+    if version in ("ALPHA_V0138", "ALPHA_V0139") and (
         len(tick["books"]) > tick["subscribed"]
         or any(
             (key in tick["books"]) != (value == "OK")

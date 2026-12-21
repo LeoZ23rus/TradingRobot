@@ -50,6 +50,20 @@ def valid_book(b, now, c):
     )
 
 
+def valid_index(tick, now, c):
+    move = tick.get("index")
+    if not isinstance(move, (float, int)) or not math.isfinite(move):
+        return False
+    if tick.get("bridge") != "ALPHA_V0139":
+        return True
+    stamp = tick.get("index_at")
+    return (
+        tick.get("index_status") == "OK"
+        and isinstance(stamp, int)
+        and 0 <= now - stamp <= min(15, c["max_book_age_seconds"])
+    )
+
+
 def risk(state, tick, signals, news, c, now):
     """Fail closed on bad state. News classification may veto, never authorize."""
     issue = link_error(tick, now, c)
@@ -72,9 +86,7 @@ def risk(state, tick, signals, news, c, now):
         yesterday -= 1
     if asof.toordinal() != yesterday:
         return "UNKNOWN", "STALE_OR_INCOMPLETE_D1", set()
-    if not isinstance(tick.get("index"), (float, int)) or not math.isfinite(
-        tick["index"]
-    ):
+    if not valid_index(tick, now, c):
         return "UNKNOWN", "NO_IMOEX", set()
     if abs(tick["index"]) >= 2 * c["max_index_move"]:
         return "EMERGENCY", "INDEX_CRASH", set()

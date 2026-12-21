@@ -1,10 +1,14 @@
--- Project Alpha V0138. Public quotes only. No login, account or order functions.
+-- Project Alpha V0139. Public quotes only. No login, account or order functions.
 local root = getScriptPath() .. "\\..\\TradingRobotData\\paper_v0135\\"
 local running, changed, owned, subscribed = true, {}, {}, {}
 local online, generation, nextCheck = false, 0, 0
 
+local fundClass,indexClass="TQTF","INDX"
+local fundMatches,indexMatches="",""
+local indexAt,previousReading=nil,nil
+
 local function board(sym)
-    return sym=="SBMM" and "TQTF" or "TQBR"
+    return sym=="SBMM" and fundClass or "TQBR"
 end
 
 local function yes(v)
@@ -24,6 +28,8 @@ local function reset()
     generation=generation+1
     changed,subscribed={},{}
     online,nextCheck=false,0
+    indexAt,previousReading=nil,nil
+    fundMatches,indexMatches="",""
 end
 
 -- Callbacks signal a transition. Only main() polls the connection and subscribes.
@@ -31,6 +37,9 @@ function OnDisconnected() reset() end
 function OnConnected() reset() end
 function OnQuote(cls,symbol)
     if online and cls==board(symbol) then changed[symbol]=os.time() end
+end
+function OnParam(cls,symbol)
+    if online and symbol=="IMOEX" and cls==indexClass then indexAt=os.time() end
 end
 function OnStop() running=false return 3000 end
 
@@ -52,7 +61,49 @@ local function info(field)
     return ""
 end
 
+-- Only accept exact instrument/class matches. Report other boards (e.g. REPO)
+-- for troubleshooting, but never use their depth as a cash-market book.
+local function discover()
+    local ok,classes=pcall(getClassesList)
+    local candidates="TQTF,TQIF,TQBR,INDX,"..(ok and type(classes)=="string" and classes or "")
+    local checked,funds,indices={},{},{}
+    local fund,idx,alternative
+    for cls in candidates:gmatch("[^,]+") do
+        if not checked[cls] and #cls<=32 and cls:match("^[A-Za-z0-9_%-]+$") then
+            checked[cls]=true
+            local function has(symbol)
+                local success,t=pcall(getSecurityInfo,cls,symbol)
+                return success and type(t)=="table" and t.code==symbol and t.class_code==cls
+            end
+            if has("SBMM") then
+                funds[#funds+1]=cls
+                if cls=="TQTF" or cls=="TQIF" or cls=="TQBR" then
+                    fund=fund or cls
+                    if cls~=fundClass then alternative=alternative or cls end
+                    if cls==fundClass and subscribed.SBMM then fund=cls end
+                end
+            end
+            if has("IMOEX") then
+                indices[#indices+1]=cls
+                if not idx and (cls:find("IND",1,true) or cls:find("NDX",1,true)) then idx=cls end
+            end
+        end
+    end
+    fundMatches,indexMatches=table.concat(funds,","),table.concat(indices,",")
+    if subscribed.SBMM==false and alternative then fund=alternative end
+    fund,idx=fund or "TQTF",idx or "INDX"
+    if fund~=fundClass then
+        changed.SBMM,subscribed.SBMM=nil,nil
+        fundClass=fund
+    end
+    if idx~=indexClass then
+        indexAt,previousReading=nil,nil
+        indexClass=idx
+    end
+end
+
 local function subscribe(list,epoch)
+    discover()
     for _,s in ipairs(list) do
         if epoch~=generation or not running then return end
         local cls=board(s)
@@ -63,7 +114,7 @@ local function subscribe(list,epoch)
             changed[s]=nil
             local done,sub=pcall(Subscribe_Level_II_Quotes,cls,s)
             subscribed[s]=done and yes(sub)
-            if subscribed[s] then owned[s]=true end
+            if subscribed[s] then owned[cls..":"..s]={cls,s} end
         else
             -- Ownership is unknown. Do not unsubscribe a pre-existing terminal book.
             local done,sub=pcall(Subscribe_Level_II_Quotes,cls,s)
@@ -71,8 +122,39 @@ local function subscribe(list,epoch)
         end
         pcall(ParamRequest,cls,s,"LOTSIZE")
     end
-    pcall(ParamRequest,"INDX","IMOEX","LAST")
-    pcall(ParamRequest,"INDX","IMOEX","PREVPRICE")
+    for _,field in ipairs({"CURRENTVALUE","LASTVALUE","LAST","PREVPRICE"}) do
+        pcall(ParamRequest,indexClass,"IMOEX",field)
+    end
+end
+
+local function indexValues(stamp)
+    local function positive(field)
+        local n=param(indexClass,"IMOEX",field)
+        if n and n>0 then return n end
+    end
+    -- Never mix the current level from one pair with the close from another.
+    local current,close=positive("CURRENTVALUE"),positive("LASTVALUE")
+    local source="CURRENTVALUE/LASTVALUE"
+    if not current or not close then
+        local last,prev=positive("LAST"),positive("PREVPRICE")
+        if (last and prev) or (not current and not close and (last or prev)) then
+            current,close,source=last,prev,"LAST/PREVPRICE"
+        end
+    end
+    local state,move="OK",""
+    if current then
+        if previousReading and previousReading.source==source and previousReading.value~=current then
+            indexAt=stamp
+        end
+        previousReading={source=source,value=current}
+    end
+    if not current and not close then state="NO_VALUES"
+    elseif not current then state="NO_CURRENT"
+    elseif not close then state="NO_CLOSE"
+    elseif not indexAt then state="WAIT_PARAM"
+    elseif stamp-indexAt>15 or stamp<indexAt then state="STALE"
+    else move=current/close-1 end
+    return move,{source,current or "",close or "",state,indexAt or ""}
 end
 
 local function best(levels,bid)
@@ -103,7 +185,9 @@ local function book(sym,stamp)
     local lot=param(cls,sym,"LOTSIZE")
     if not lot or lot<1 then
         local valid,sec=pcall(getSecurityInfo,cls,sym)
-        if valid and type(sec)=="table" then lot=number(sec.lot_size) end
+        if valid and type(sec)=="table" and sec.code==sym and sec.class_code==cls then
+            lot=number(sec.lot_size)
+        end
     end
     if not lot or lot<1 or lot%1~=0 then return nil,"NO_LOT" end
     return table.concat({sym,at,lot,b,bq,a,aq},";"),"OK"
@@ -115,6 +199,7 @@ local function snapshot(list)
     local epoch=generation
     local rows,states,count={},{},0
     local change,serverdate,servertime="","",""
+    local indexData,stamp
     if connected then
         local first=not online
         online=true
@@ -123,10 +208,8 @@ local function snapshot(list)
             nextCheck=os.time()+30
         end
         serverdate,servertime=info("TRADEDATE"),info("SERVERTIME")
-        local last=param("INDX","IMOEX","LAST")
-        local prev=param("INDX","IMOEX","PREVPRICE")
-        if last and last>0 and prev and prev>0 then change=last/prev-1 end
-        local stamp=os.time()
+        stamp=os.time()
+        change,indexData=indexValues(stamp)
         for _,s in ipairs(list) do
             if subscribed[s] then count=count+1 end
             local line,state=book(s,stamp)
@@ -141,8 +224,10 @@ local function snapshot(list)
             serverdate,servertime,change="","",""
         end
     end
-    local header=table.concat({"ALPHA_V0138",os.time(),connected and 1 or 0,serverdate,servertime,change,
-        raw,states.SBER or "OFF",states.SBMM or "OFF",count,#list},";")
+    local header=table.concat({"ALPHA_V0139",stamp or os.time(),connected and 1 or 0,serverdate,servertime,change,
+        raw,states.SBER or "OFF",states.SBMM or "OFF",count,#list,
+        fundClass,indexClass,fundMatches,indexMatches,
+        table.concat(connected and indexData or {"","","","OFF",""},";")},";")
     table.insert(rows,1,header)
     local tmp,dest=root.."snapshot.tmp",root.."snapshot.txt"
     local f=assert(io.open(tmp,"w"))
@@ -163,15 +248,15 @@ function main()
         end
     end
     assert(#list>0 and #list<=100,"Check watchlist")
-    list[#list+1]="SBMM"
+    table.insert(list,1,"SBMM")
     local lastError=0
     while running do
         local ok,err=pcall(snapshot,list)
         if not ok and os.time()-lastError>=30 then
-            message("Alpha V0138 feed error: "..tostring(err),3)
+            message("Alpha V0139 feed error: "..tostring(err),3)
             lastError=os.time()
         end
         sleep(2000)
     end
-    for s,_ in pairs(owned) do pcall(Unsubscribe_Level_II_Quotes,board(s),s) end
+    for _,pair in pairs(owned) do pcall(Unsubscribe_Level_II_Quotes,pair[1],pair[2]) end
 end

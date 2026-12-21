@@ -42,7 +42,7 @@ def simulate(tmp_path, setup, steps, now=None):
             if key=="TRADEDATE" then return "21.12.2026" end
             return os.date("!%H:%M:%S",epoch+10800)
         end
-        function ParamRequest(...) requested=requested+1 end
+        function ParamRequest(cls,s,k) requested=requested+1 if s=="IMOEX" then OnParam(cls,s) end end
         function getParamEx(cls,s,k)
             local values={LOTSIZE="10",LAST="3012",PREVPRICE="3000"}
             return {result="1",param_value=values[k]}
@@ -94,7 +94,7 @@ def test_screenshot_and_reconnect(tmp_path):
     x = diagnose.describe(a, when() + 1, c)
     assert x["link_status"] == "DISCONNECTED" and x["age_seconds"] == 1
     assert x["connection_result"] == "NUMBER_0" and not x["books"]
-    assert g.calls == 2 and g.requested == 4
+    assert g.calls == 2 and g.requested == 6
     y = diagnose.describe(b, when() + 2, c)
     assert y["link_status"] == "OUTSIDE_MAIN_SESSION"
     assert y["sber"] and y["sbmm"] and y["imoex"] and y["skew_seconds"] == 0
@@ -158,7 +158,7 @@ def test_reconnect_between_snapshots(tmp_path):
     )
     assert len(ticks[0]["books"]) == 2
     assert not ticks[1]["books"]
-    assert g.requested == 8
+    assert g.requested == 12
 
 
 def test_transition_mid_snapshot(tmp_path):

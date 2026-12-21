@@ -25,7 +25,7 @@ class LuaTest(unittest.TestCase):
           return true
         end
         function Unsubscribe_Level_II_Quotes() end
-        function ParamRequest() end
+        function ParamRequest(cls,s,k) if s=="IMOEX" then OnParam(cls,s) end end
         function isConnected() return 1 end
         function getInfoParam(name)
           if name=="TRADEDATE" then return "04.12.2026" end
