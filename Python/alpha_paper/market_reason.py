@@ -1,17 +1,17 @@
 """Explain the saved PAPER decision using the existing risk predicate. Never unlock it."""
 
-from __future__ import annotations
-
 import argparse
 import json
 import math
+import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from .model import LAB
-from .news import MSK, effects
-
-RESERVE = LAB / "reserve_v0136"
+# The portable reader must also work outside the project, without site-packages.
+MSK = timezone(timedelta(hours=3))
+LAB_REL = Path("TradingRobotData") / "paper_v0135"
+RESERVE_REL = LAB_REL / "reserve_v0136"
 LABELS = {
     "SANCTIONS": "санкции",
     "GEOPOLITICS": "геополитика",
@@ -69,8 +69,9 @@ def explain(status, now=None):
         observed = max(at, received, published)
         if observed >= at + 1 or expires <= observed:
             continue
-        result = effects({"events": [item]}, observed)
-        if not ((market and result["market"]) or (halt and result["market_halt"])):
+        # Same market flags as news.effects. A modern REVIEW alone is advisory.
+        system = item["system"] or ("action" not in item and item["review"])
+        if not ((market and system) or (halt and item.get("market_halt"))):
             continue
         labels = _codes(item.get("flags", [])) + _codes(item.get("review_reasons", []))
         if "action" not in item:
@@ -155,15 +156,117 @@ def show(folder, write=False):
                 + "\n",
                 encoding="utf-8",
             )
-            print("Отчёт", path.name)
+            print("Отчёт", path)
         except OSError:
             print("Не удалось записать отчёт. Результат показан выше.")
             return 1
     return 0
 
 
-if __name__ == "__main__":
+def _installed(folder):
+    return (folder / "START_RESERVE.cmd").is_file() or (folder / LAB_REL).is_dir()
+
+
+def _project_name(folder):
+    return folder.name.lower().replace("_", "").startswith("projectalpha")
+
+
+def candidates(home, target="", stocks=False):
+    """Use an explicit selection exclusively. Never pick the newest of several accounts."""
+    relative = LAB_REL if stocks else RESERVE_REL
+    if target:
+        selected = Path(target).resolve()
+        if selected.name.lower() == "status.json":
+            return [selected.parent] if selected.is_file() else []
+        if selected.name.lower() == "start_reserve.cmd" and selected.is_file():
+            selected = selected.parent
+        if selected.name.lower() == relative.name:
+            return [selected] if (selected / "status.json").is_file() else []
+        roots = [selected]
+    elif _installed(home):
+        roots = [home]
+    else:
+        # Explorer can put the add-on beside the installed folder, or one level
+        # inside it. Limit discovery to nearby Project Alpha directories.
+        roots = [home]
+        if _project_name(home) or _project_name(home.parent):
+            for base in (home, home.parent):
+                roots.append(base)
+                if base != base.parent:
+                    roots.extend(p for p in base.glob("Project*Alpha*") if p.is_dir())
+    return sorted(
+        {
+            (root / relative).resolve()
+            for root in roots
+            if (root / relative / "status.json").is_file()
+        }
+    )
+
+
+def choose_start():
+    """Optional Windows picker. The selected file is never executed."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except ImportError:
+        return ""
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            return filedialog.askopenfilename(
+                parent=root,
+                title="Выберите START_RESERVE.cmd из папки работающего PAPER",
+                filetypes=[
+                    ("Запуск PAPER", "START_RESERVE.cmd"),
+                    ("Снимок PAPER", "status.json"),
+                ],
+            )
+        finally:
+            root.destroy()
+    except tk.TclError:
+        return ""
+
+
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--stocks", action="store_true")
+    parser.add_argument("path", nargs="?", default="")
     args = parser.parse_args()
-    raise SystemExit(show(LAB if args.stocks else RESERVE, write=True))
+    script = Path(__file__).resolve()
+    home = script.parent
+    if home.name == "alpha_paper" and home.parent.name == "Python":
+        home = home.parent.parent
+    try:
+        folders = candidates(home, args.path, args.stocks)
+        if len(folders) != 1:
+            if folders:
+                print("Найдено несколько снимков PAPER. Выберите рабочую папку.")
+            else:
+                print("Не удалось найти status.json для PAPER.")
+            print("Перетащите START_RESERVE.cmd из рабочей папки на файл диагностики.")
+            if (
+                args.path
+                or args.stocks
+                or sys.platform != "win32"
+                or not sys.stdin.isatty()
+            ):
+                return 1
+            selected = choose_start()
+            if not selected:
+                return 1
+            folders = candidates(home, selected)
+            if len(folders) != 1:
+                print(
+                    "В выбранной папке пока нет снимка PAPER. Проверьте запуск робота."
+                )
+                return 1
+    except (OSError, RuntimeError, ValueError):
+        print("Не удалось проверить путь к снимку PAPER. Проверьте доступ к папке.")
+        return 1
+    print("Файл снимка", folders[0] / "status.json")
+    return show(folders[0], write=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

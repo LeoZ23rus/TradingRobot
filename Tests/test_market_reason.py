@@ -173,3 +173,122 @@ def test_malformed_snapshots_are_not_a_permit(bad, tmp_path):
     (tmp_path / "status.json").write_text(bad)
     assert market_reason.show(tmp_path, True) == 1
     assert not (tmp_path / "MARKET_REASON.json").exists()
+
+
+def portable_reader(folder):
+    from Diagnostics.build_why_paused import build
+
+    folder.mkdir(parents=True, exist_ok=True)
+    reader = folder / "WHY_PAUSED_FIX.cmd"
+    build(reader)
+    return reader
+
+
+def run_reader(reader, target=""):
+    import subprocess
+    import sys
+
+    return subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-B",
+            "-X",
+            "utf8",
+            "-x",
+            str(reader),
+            str(target),
+        ],
+        check=False,
+        cwd=reader.parent,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        encoding="utf-8",
+        timeout=10,
+    )
+
+
+def install_robot(root):
+    folder = root / market_reason.RESERVE_REL
+    folder.mkdir(parents=True)
+    (root / "START_RESERVE.cmd").write_text("@echo off\necho ERROR>should-not-run\n")
+    title, live, _ = incident()
+    body = json.dumps(status(live), ensure_ascii=False).encode("utf-8-sig")
+    (folder / "status.json").write_bytes(body)
+    return folder, title, body
+
+
+def test_explorer_separate_addon_without_project_or_site_packages(tmp_path):
+    outer = tmp_path / "Новая папка" / "Project_Alpha_PAPER_V0137"
+    reader = portable_reader(outer / "Project_Alpha_WHY_PAUSED")
+    folder, title, body = install_robot(outer / outer.name)
+    # The stocks account is also present. It must not be used as the reserve.
+    (folder.parent / "status.json").write_text("{}")
+    result = run_reader(reader)
+    assert result.returncode == 0, result.stderr
+    assert title in result.stdout and "VTBR" in result.stdout
+    assert str(folder) in result.stdout and "PRIVATE" not in result.stdout
+    assert (folder / "status.json").read_bytes() == body
+    assert (folder / "MARKET_REASON.json").exists()
+    assert not (folder.parent / "MARKET_REASON.json").exists()
+
+
+def test_competing_installations_require_selection(tmp_path):
+    reader = portable_reader(tmp_path / "Project_Alpha_WHY_PAUSED")
+    a, _, _ = install_robot(tmp_path / "ProjectAlpha_PAPER_V0140")
+    b, title, _ = install_robot(tmp_path / "Project_Alpha_PAPER_V0137")
+    result = run_reader(reader)
+    assert result.returncode == 1 and "несколько" in result.stdout
+    assert not list(tmp_path.rglob("MARKET_REASON.json"))
+    start = tmp_path / "Project_Alpha_PAPER_V0137" / "START_RESERVE.cmd"
+    result = run_reader(reader, start)
+    assert result.returncode == 0 and title in result.stdout
+    assert not (a / "MARKET_REASON.json").exists()
+    assert (b / "MARKET_REASON.json").exists()
+    assert not list(tmp_path.rglob("should-not-run"))
+
+
+def test_explicit_invalid_target_does_not_use_another_account(tmp_path):
+    reader = portable_reader(tmp_path / "Project_Alpha_WHY_PAUSED")
+    folder, _, _ = install_robot(tmp_path / "Project_Alpha_PAPER_V0137")
+    result = run_reader(reader, tmp_path / "missing" / "START_RESERVE.cmd")
+    assert result.returncode == 1 and "START_RESERVE.cmd" in result.stdout
+    assert not (folder / "MARKET_REASON.json").exists()
+    assert not result.stderr
+
+
+def test_reader_from_downloads_and_corrupt_snapshot(tmp_path):
+    reader = portable_reader(tmp_path / "Downloads")
+    folder, title, _ = install_robot(tmp_path / "Мои файлы & PAPER")
+    selected = folder / "status.json"
+    assert run_reader(reader).returncode == 1
+    result = run_reader(reader, selected)
+    assert result.returncode == 0 and title in result.stdout
+    path = folder / "MARKET_REASON.json"
+    previous = path.read_bytes()
+    selected.write_text("{")
+    result = run_reader(reader, selected)
+    assert result.returncode == 1 and not result.stderr
+    assert "Не удалось прочитать" in result.stdout
+    assert path.read_bytes() == previous
+
+
+def test_portable_flags_match_trading_engine():
+    from itertools import product
+
+    _, live, _ = incident()
+    sample = status(live)["news_review"][0]
+    for system, review, legacy, halt in product([True, False], repeat=4):
+        event = dict(sample, system=system, review=review, market_halt=halt)
+        if legacy:
+            event.pop("action")
+        actual = news.effects({"events": [event]}, NOW)
+        saved = status(live)
+        saved["news_review"] = [event]
+        for market_gate, halt_gate in product([True, False], repeat=2):
+            saved["news_limits"].update(market=market_gate, market_halt=halt_gate)
+            expected = (market_gate and actual["market"]) or (
+                halt_gate and actual["market_halt"]
+            )
+            assert bool(market_reason.explain(saved, NOW)["drivers"]) == expected
