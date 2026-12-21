@@ -42,10 +42,12 @@ def check_clock(stamp, trade_date, server_time):
 
 
 def link_error(tick, now, cfg):
-    if not tick.get("connected"):
-        return tick.get("error", "DISCONNECTED")
+    if tick.get("error") in ("INVALID_SNAPSHOT", "NO_SNAPSHOT"):
+        return tick["error"]
     if not 0 <= now - tick["at"] <= cfg["max_book_age_seconds"]:
         return "STALE_FEED"
+    if not tick.get("connected"):
+        return tick.get("error", "DISCONNECTED")
     if in_window(now) or in_window(tick["at"]):
         return tick.get("clock_error")
     return None

@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 import re
+import ssl
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
@@ -92,14 +94,27 @@ def parse_iss(doc):
         yield key, title, at
 
 
+def windows_context():
+    """Optional native certificate-chain building on Windows. Never disable validation."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import truststore
+    except ImportError:
+        return None
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def download(url):
     if not url.startswith("https://"):
         raise ValueError("Require HTTPS")
+    context = None
     for attempt in range(2):
         try:
             with urlopen(
                 Request(url, headers={"User-Agent": "ProjectAlphaPaper/1.37"}),
                 timeout=5,
+                context=context,
             ) as response:
                 if not response.geturl().startswith("https://"):
                     raise ValueError("Insecure redirect")
@@ -107,7 +122,16 @@ def download(url):
             if len(data) > 4_000_000:
                 raise ValueError("Feed too large")
             return data
-        except (OSError, HTTPException):
+        except (OSError, HTTPException) as exc:
+            cause = getattr(exc, "reason", exc)
+            if isinstance(cause, ssl.SSLCertVerificationError):
+                if not attempt and getattr(cause, "verify_code", None) in (2, 20, 21):
+                    context = windows_context()
+                    if context is not None:
+                        continue
+                raise ValueError(
+                    "TLS_CERTIFICATE · сертификат не подтверждён, источник пропущен"
+                ) from exc
             if attempt:
                 raise
     raise OSError("Unavailable")

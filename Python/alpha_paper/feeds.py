@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -15,6 +15,11 @@ from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
 from .clock import check_clock
 from .model import Signals
+from .news import MSK
+
+ONLINE = {"NUMBER_1", "TRUE", "STRING_1"}
+OFFLINE = {"NUMBER_0", "FALSE", "STRING_0", "TRANSITION", "ERROR", "UNKNOWN"}
+BOOK_STATES = {"OK", "STALE", "WAIT_QUOTE", "NO_DEPTH", "NO_LOT", "NO_SUB", "OFF"}
 
 
 def snapshot(path, now):
@@ -29,11 +34,38 @@ def snapshot(path, now):
             time.sleep(0.025)
     if len(lines) < 2 or lines[-1] != "END":
         raise ValueError("Incomplete QLua snapshot")
-    version, stamp, online, day, clock, change = lines[0].split(";")
-    if version != "ALPHA_V0135" or online not in ("0", "1"):
+    version, stamp, online, day, clock, change, *details = lines[0].split(";")
+    if online not in ("0", "1") or version not in ("ALPHA_V0135", "ALPHA_V0138"):
         raise ValueError("Unexpected format")
-    tick = {"at": int(stamp), "connected": online == "1", "books": {}, "index": None}
+    tick = {
+        "at": int(stamp),
+        "connected": online == "1",
+        "books": {},
+        "index": None,
+        "bridge": version,
+    }
+    if version == "ALPHA_V0138":
+        raw, sber, sbmm, subscribed, total = details
+        if raw not in (ONLINE if tick["connected"] else OFFLINE):
+            raise ValueError("Inconsistent connection state")
+        if {sber, sbmm} - BOOK_STATES or not 0 <= int(subscribed) <= int(total) <= 101:
+            raise ValueError("Invalid subscription report")
+        tick.update(
+            connection_result=raw,
+            book_status={"SBER": sber, "SBMM": sbmm},
+            subscribed=int(subscribed),
+            requested=int(total),
+        )
+        if raw in {"ERROR", "UNKNOWN"}:
+            tick["error"] = "CONNECTION_QUERY_FAILED"
+        if raw == "TRANSITION":
+            tick["error"] = "RECONNECTING"
+    elif details:
+        raise ValueError("Unexpected legacy fields")
     if not tick["connected"]:
+        if len(lines) != 2 or day or clock or change or tick.get("subscribed"):
+            raise ValueError("Disconnected snapshot contains quotes")
+        tick["heartbeat_msk"] = datetime.fromtimestamp(tick["at"], MSK).isoformat()
         return tick
     tick.update(check_clock(tick["at"], day, clock))
     if change:
@@ -52,6 +84,14 @@ def snapshot(path, now):
             "ask": float(ask),
             "ask_lots": float(aq),
         }
+    if version == "ALPHA_V0138" and (
+        len(tick["books"]) > tick["subscribed"]
+        or any(
+            (key in tick["books"]) != (value == "OK")
+            for key, value in tick["book_status"].items()
+        )
+    ):
+        raise ValueError("Book status mismatch")
     return tick
 
 

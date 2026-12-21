@@ -149,7 +149,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0137 NEWS | V0136 SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0138 QUIK | V0137 NEWS | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
