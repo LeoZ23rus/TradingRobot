@@ -12,6 +12,7 @@ from pathlib import Path
 from .clock import in_window, link_error
 from .engine import fill_rate, valid_book, valid_index
 from .feeds import snapshot
+from .market_reason import explain, lines
 from .model import LAB, config
 from .news import MSK
 
@@ -32,7 +33,7 @@ HINTS = {
     "NO_IMOEX": "Добавьте IMOEX в текущие торги. Проверьте текущее значение и закрытие предыдущего дня в QUIK.",
     "NEWS_UNAVAILABLE": "Нет подтверждения свежести новостей. Виртуальные сделки приостановлены. Открытые позиции сохраняются.",
     "TRADING_HALT": "Сообщение об остановке торгов на рынке. Проверьте первоисточник и фактический статус торгов.",
-    "MARKET_NEWS_OR_REVIEW": "Событие по рынку. Новые покупки приостановлены. Смотрите news_review в status.json.",
+    "MARKET_NEWS_OR_REVIEW": "Новые покупки приостановлены по рынку. Полный список причин в WHY_PAUSED.cmd.",
     "NO_D1": "Ожидание дневных свечей. Проверьте d1_refresh_error в status.json.",
     "STALE_OR_INCOMPLETE_D1": "Нет подтверждённого закрытия за предыдущий будний день.",
     "RECONCILE_REQUIRED": "После восстановления связи требуется сверка виртуального журнала.",
@@ -352,6 +353,19 @@ def display(status):
             "| Остановка",
             ", ".join(limits["halted"]) or "—",
         )
+    if code in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}:
+        try:
+            for message in lines(explain(status), limit=3):
+                print(message)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            OverflowError,
+        ):
+            print("Подробности события недоступны. Проверьте WHY_PAUSED.cmd.")
     if status.get("news_warnings"):
         print("Резервные ленты", status["news_warnings"])
         if not status["news_errors"]:

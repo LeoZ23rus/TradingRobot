@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .diagnose import attempt_line
+from .market_reason import show
 from .model import config
 from .news import classify, effects
 from .news_stream import NewsStream
@@ -121,7 +122,10 @@ def run(text=None, report=None):
         if row.get("attempts"):
             print("  " + attempt_line(row["attempts"]))
     print("Уникальных заголовков за сутки", feed["stories"])
-    print("Ограничения", json.dumps(effects(feed, time.time()), ensure_ascii=False))
+    print(
+        "Только в разовой выборке",
+        json.dumps(effects(feed, time.time()), ensure_ascii=False),
+    )
     for row in sorted(feed["events"], key=lambda r: r["published"], reverse=True):
         if row["action"] in ("MARKET_CAUTION", "BLOCK_ENTRY", "BLOCK_INSTRUMENT"):
             print(
@@ -130,6 +134,9 @@ def run(text=None, report=None):
                 " ".join(row["risk_symbols"]),
                 row["title"][:125],
             )
+    if report and (report.parent / "reserve_v0136" / "status.json").is_file():
+        print("Решение работающего робота учитывает ранее полученные события.")
+        show(report.parent / "reserve_v0136")
     if feed["errors"]:
         print("NEWS_UNAVAILABLE · Не пройдена проверка источников", feed["errors"])
         if "ISS" in feed["errors"]:
