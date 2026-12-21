@@ -134,21 +134,26 @@ def stock_room(c, symbol, s, books, exposure):
     return c["max_exposure"] * s["equity"] - (exposure - fund)
 
 
-def apply_fill(s, o, b, c, now, exposure, goal, room):
-    symbol = o["symbol"]
-    side = o["side"]
-    direction = 1 if side == "buy" else -1
+def fill_rate(c, side):
+    """Execution already crosses the book. Do not charge a second spread."""
     terms = c[side]
-    price = b["ask"] if side == "buy" else b["bid"]
-    lot = b["lot"]
-    if direction * (price - o["limit"]) > 0 or lot != o["lot"]:
-        return None
-    charge = (
+    return (
         terms["broker_bps"]
         + terms["exchange_bps"]
         + terms["other_bps"]
         + terms["slippage_bps"]
     ) / 1e4
+
+
+def apply_fill(s, o, b, c, now, exposure, goal, room):
+    symbol = o["symbol"]
+    side = o["side"]
+    direction = 1 if side == "buy" else -1
+    price = b["ask"] if side == "buy" else b["bid"]
+    lot = b["lot"]
+    if direction * (price - o["limit"]) > 0 or lot != o["lot"]:
+        return None
+    charge = fill_rate(c, side)
     depth = b["ask_lots"] if side == "buy" else b["bid_lots"]
     qty = min(o["remaining"], int(depth * c["max_book_fraction"]) * lot)
     held = s["positions"].get(symbol, 0)

@@ -149,7 +149,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0140 NEWS | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0141 NET | V0140 NEWS | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -260,6 +260,7 @@ def consume(
             news_errors=news["errors"]
             if news
             else ["OFFLINE" if offline else "WAITING"],
+            network_version=141,
             news_version=140,
             news_valid_until=(news or {}).get("valid_until"),
             news_warnings=(news or {}).get("warnings", {}),

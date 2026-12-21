@@ -22,6 +22,7 @@ from zipfile import ZipFile
 
 from Python import alpha_news_collect as rss
 
+from . import transport
 from .events import TICKERS, classify, clean
 
 __all__ = [
@@ -122,20 +123,32 @@ def retry_delay(header, now):
 
 
 def download(url):
+    return transport.read(url, python_download)
+
+
+def python_download(url):
     if not url.startswith("https://"):
         raise ValueError("Require HTTPS")
     context = None
     for attempt in range(2):
         try:
             with urlopen(
-                Request(url, headers={"User-Agent": "ProjectAlphaPaper/1.40"}),
-                timeout=8 if url == ISS else 5,
+                Request(
+                    url,
+                    headers={
+                        "User-Agent": transport.AGENT,
+                        "Cache-Control": "no-cache",
+                    },
+                ),
+                timeout=8 if url == ISS else 10 if "/candles.json?" in url else 5,
                 context=context,
             ) as response:
                 if not response.geturl().startswith("https://"):
                     raise ValueError("Insecure redirect")
-                data = response.read(4_000_001)
-            if len(data) > 4_000_000:
+                if getattr(response, "status", 200) != 200:
+                    raise ValueError("Incomplete HTTP response")
+                data = response.read(transport.LIMIT + 1)
+            if len(data) > transport.LIMIT:
                 raise ValueError("Feed too large")
             return data
         except (OSError, HTTPException) as exc:

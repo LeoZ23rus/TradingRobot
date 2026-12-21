@@ -10,7 +10,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from .clock import in_window, link_error
-from .engine import valid_book, valid_index
+from .engine import fill_rate, valid_book, valid_index
 from .feeds import snapshot
 from .model import LAB, config
 from .news import MSK
@@ -149,7 +149,7 @@ def details(info):
         version = info["bridge"].removeprefix("ALPHA_")
         if version == "V0135":
             version = "старый формат V0135–V0137"
-        msg = f"Lua {version} | Снимок {info['age_seconds']} с"
+        msg = f"Lua {version} | Снимок {info['age_seconds']:.1f} с"
         if info.get("connection_result"):
             msg += f" | isConnected() {info['connection_result']}"
         if info.get("requested"):
@@ -253,7 +253,19 @@ def paper_result(s, tick, c, now, paid):
             for k, qty in s["positions"].items()
         )
     )
+    thresholds = {}
+    for symbol, qty in s["positions"].items():
+        # Basis contains booked acquisition costs on the remaining units.
+        threshold = s["basis"][symbol] / (qty * (1 - fill_rate(c, "sell")))
+        bid = tick["books"][symbol]["bid"] if marked else None
+        thresholds[symbol] = {
+            "break_even_bid": threshold,
+            "bid": bid,
+            "gap": threshold / bid - 1 if bid else None,
+        }
     return {
+        "thresholds": thresholds,
+        "tariff": c.get("tariff_status", "UNKNOWN"),
         "net": net,
         "gross": net + paid,
         "cost": paid,
@@ -261,6 +273,12 @@ def paper_result(s, tick, c, now, paid):
         "open": net - s["net_realized"],
         "current": marked or not s["positions"],
     }
+
+
+def attempt_line(trace):
+    return " → ".join(
+        f"{x['method']} {x['status']} ({x['seconds']:.1f} с)" for x in trace[:4]
+    ) + (f" … ещё {len(trace) - 4}" if len(trace) > 4 else "")
 
 
 def news_details(status):
@@ -280,6 +298,12 @@ def news_details(status):
     lines = [
         f"ISS {state} | Последний успех {last_time} | Сбоев подряд {issued.get('failures', 0)} | Проверка {next_time}"
     ]
+    for name, row in status["news_health"].items():
+        trace = row.get("attempts", [])
+        if trace and (
+            name == "ISS" or row["error"] or any(x["method"] == "curl4" for x in trace)
+        ):
+            lines.append(name + " | " + attempt_line(trace))
     if status["reason"] == "NEWS_UNAVAILABLE" and not status["news_errors"]:
         lines.append("Срок действия проверки новостей истёк. Ожидание свежих данных.")
     return lines
@@ -309,6 +333,15 @@ def display(status):
             print(
                 f"{holdings} | Открытые {result['open']:+,.2f} ₽ | Реализовано {result['realized']:+,.2f} ₽"
             )
+            if result.get("thresholds"):
+                print("Цена выхода в ноль по модели PAPER | Тариф", result["tariff"])
+                for sym, row in result["thresholds"].items():
+                    gap = (
+                        f"до порога {row['gap']:+.3%}"
+                        if row["gap"] is not None
+                        else "нет свежей оценки"
+                    )
+                    print(f"  {sym}  {row['break_even_bid']:.6g} ₽ за единицу | {gap}")
     for message in news_details(status):
         print(message)
     if status.get("news_limits"):

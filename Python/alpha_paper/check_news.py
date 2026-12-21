@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
+from .diagnose import attempt_line
 from .model import config
 from .news import classify, effects
 from .news_stream import NewsStream
+from .transport import system_curl
 
 
 def report_data(feed):
     """Whitelist fields and coarse failure types. No URLs or account files."""
     report = {
-        "version": 140,
+        "version": 141,
+        "curl_available": bool(system_curl()),
         "asof": feed["asof"],
         "blocked_by": sorted(feed["errors"]),
         "sources": {},
@@ -39,12 +44,41 @@ def report_data(feed):
         } and not (reason.startswith("HTTP ") and reason[5:].isdigit()):
             reason = "SOURCE_ERROR"
         report["sources"][name] = {
+            "attempts": row.get("attempts", []),
             "status": reason,
             "rows": feed["counts"][name],
             "duration_s": round(row["finished_at"] - row["checked_at"], 2),
             "age_hours": row["age_hours"],
         }
     return report
+
+
+def paper_source_summary(folder):
+    """Read only timestamps and health flags from the latest reserve snapshot."""
+    try:
+        data = json.loads(
+            (folder / "reserve_v0136" / "status.json").read_text(encoding="utf-8")
+        )
+        stamp = datetime.fromisoformat(data["clock"])
+        if not stamp.tzinfo:
+            return None
+        rows = {}
+        for name in ("ISS", "CBR", "CBR_PRESS", "RBC"):
+            row = data["news_health"].get(name)
+            if row:
+                checked = row.get("finished_at")
+                rows[name] = {
+                    "checked": checked
+                    if isinstance(checked, (int, float)) and math.isfinite(checked)
+                    else None,
+                    "error": bool(row.get("error")),
+                    "fallback": any(
+                        a.get("method") == "curl4" for a in row.get("attempts", [])
+                    ),
+                }
+        return {"clock": stamp.isoformat(timespec="seconds"), "sources": rows}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return None
 
 
 def run(text=None, report=None):
@@ -54,14 +88,14 @@ def run(text=None, report=None):
     stream = NewsStream(config())
     with ThreadPoolExecutor(8) as pool:
         feed = stream.collect(stream.schedule(pool, time.time(), wait=True), None)
-    print("PROJECT ALPHA V0140 · Разовая проверка новостей · PAPER")
+    print("PROJECT ALPHA V0141 · Разовая проверка новостей · PAPER")
     if report:
         try:
             report.parent.mkdir(exist_ok=True, parents=True)
+            details = report_data(feed)
+            details["last_reserve_snapshot"] = paper_source_summary(report.parent)
             report.write_text(
-                json.dumps(
-                    report_data(feed), ensure_ascii=False, indent=2, allow_nan=False
-                )
+                json.dumps(details, ensure_ascii=False, indent=2, allow_nan=False)
                 + "\n",
                 encoding="utf-8",
             )
@@ -69,10 +103,23 @@ def run(text=None, report=None):
             print("Не удалось сохранить диагностику", exc)
         else:
             print("Сводка источников", report)
+            saved = details["last_reserve_snapshot"]
+            if saved and saved["sources"]:
+                print(
+                    "Снимок робота",
+                    saved["clock"],
+                    " | ".join(
+                        k + (" СБОЙ" if v["error"] else " OK")
+                        for k, v in saved["sources"].items()
+                    ),
+                )
+            print("Отдельная проверка сейчас")
     for name, row in feed["health"].items():
         print(
             f"{name:<12} {feed['counts'][name]:>3} записей  |  возраст последней, ч  {row['age_hours'] if row['age_hours'] is not None else '—'}  |  {row['error'] or 'OK'}"
         )
+        if row.get("attempts"):
+            print("  " + attempt_line(row["attempts"]))
     print("Уникальных заголовков за сутки", feed["stories"])
     print("Ограничения", json.dumps(effects(feed, time.time()), ensure_ascii=False))
     for row in sorted(feed["events"], key=lambda r: r["published"], reverse=True):

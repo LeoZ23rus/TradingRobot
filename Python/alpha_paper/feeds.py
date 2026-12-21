@@ -8,7 +8,6 @@ import re
 import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
-from urllib.request import urlopen
 
 import pandas as pd
 
@@ -16,7 +15,7 @@ from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
 from .clock import check_clock
 from .model import Signals
-from .news import MSK
+from .news import MSK, download
 
 ONLINE = {"NUMBER_1", "TRUE", "STRING_1"}
 OFFLINE = {"NUMBER_0", "FALSE", "STRING_0", "TRANSITION", "ERROR", "UNKNOWN"}
@@ -152,7 +151,7 @@ def snapshot(path, now):
     return tick
 
 
-def candles(symbol, start, end, fetch=urlopen):
+def candles(symbol, start, end, fetch=None):
     """Request a bounded interval, verifying the echoed time range."""
     url = f"https://iss.moex.com/iss/engines/stock/markets/shares/securities/{symbol}/candles.json?"
     start_row = 0
@@ -167,8 +166,11 @@ def candles(symbol, start, end, fetch=urlopen):
                 "iss.meta": "off",
             }
         )
-        with fetch(url + query, timeout=10) as f:
-            block = json.load(f)["candles"]
+        if fetch is None:
+            block = json.loads(download(url + query))["candles"]
+        else:
+            with fetch(url + query, timeout=10) as f:
+                block = json.load(f)["candles"]
         page = pd.DataFrame(block["data"], columns=block["columns"])
         if page.empty:
             break

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from . import news
+from . import news, transport
 from .news_monitor import observe, reconcile_halts
 
 NORMAL = 90
@@ -16,7 +16,8 @@ def sample(item):
     started = time.time()
     backoff = {}
     try:
-        name, rows, error = news.fetch(item, backoff=backoff)
+        with transport.capture() as attempts:
+            name, rows, error = news.fetch(item, backoff=backoff)
     except Exception as exc:  # noqa: BLE001
         name, rows, error = item[0], [], type(exc).__name__
     finished = time.time()
@@ -24,7 +25,7 @@ def sample(item):
         # Do not let a future-dated response become healthy on another feed's retry.
         rows = [row for row in rows if row[2].timestamp() <= finished]
         error = "Future news"
-    return (name, rows, error), started, finished, backoff.get("seconds", 0)
+    return (name, rows, error), started, finished, backoff.get("seconds", 0), attempts
 
 
 class NewsStream:
@@ -61,7 +62,7 @@ class NewsStream:
             if name not in self.results:
                 answers.append((name, [], "WAITING"))
                 continue
-            (_, rows, err), start, end, _ = self.results[name]
+            (_, rows, err), start, end, *_ = self.results[name]
             if not start <= end <= now or now - start > self.ttl:
                 err = err or "STALE_CHECK"
             if rows:
@@ -75,7 +76,7 @@ class NewsStream:
         for name, health in feed["health"].items():
             if name not in self.results:
                 continue
-            _, start, end, minimum = self.results[name]
+            _, start, end, minimum, *trace = self.results[name]
             if name in batch:
                 failed = bool(health["error"])
                 n = self.failures.get(name, 0) + 1 if failed else 0
@@ -87,6 +88,7 @@ class NewsStream:
                     delay = RETRY[min(n, len(RETRY)) - 1]
                 self.due[name] = end + max(delay, minimum)
             health.update(
+                attempts=trace[0] if trace else [],
                 checked_at=start,
                 finished_at=end,
                 last_ok=self.last_ok.get(name),
