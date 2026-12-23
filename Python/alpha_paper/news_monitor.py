@@ -22,6 +22,8 @@ def connect(folder):
         PRIMARY KEY(story,symbol))""")
     db.execute("""CREATE TABLE IF NOT EXISTS halts(
         uid TEXT PRIMARY KEY, payload TEXT NOT NULL, verified TEXT, evidence TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS pending_iss(
+        uid TEXT PRIMARY KEY, payload TEXT NOT NULL, resolved_by TEXT)""")
     return db
 
 
@@ -121,8 +123,22 @@ def reconcile_halts(folder, feed):
     """Retain unresolved suspensions separately from the transient feed cache."""
     with closing(connect(folder)) as db, db:
         regular = []
+        index = {item["uid"]: item for item in feed["events"]}
         for item in feed["events"]:
-            if (
+            if item.get("pending_detail"):
+                # Prior V0142 rows stay in their original review workflow.
+                if db.execute(
+                    "SELECT 1 FROM halts WHERE uid=?", (item["uid"],)
+                ).fetchone():
+                    continue
+                db.execute(
+                    "INSERT OR IGNORE INTO pending_iss(uid,payload) VALUES(?,?)",
+                    (
+                        item["uid"],
+                        json.dumps(item, ensure_ascii=False, allow_nan=False),
+                    ),
+                )
+            elif (
                 item.get("market_halt")
                 or item.get("halt_symbols")
                 or item.get("action") == "BLOCK_INSTRUMENT"
@@ -142,6 +158,34 @@ def reconcile_halts(folder, feed):
                 "SELECT payload FROM halts WHERE verified IS NULL ORDER BY uid"
             )
         ]
+        # A missing body is a data incident, not a confirmed exchange halt.
+        # Never alter the verified flags of halts, including V0142 entries.
+        completed = feed.pop("completed_details", {})
+        pending = db.execute(
+            "SELECT uid,payload FROM pending_iss WHERE resolved_by IS NULL"
+        ).fetchall()
+        for uid, payload in pending:
+            old = json.loads(payload)
+            full = index.get(completed.get(uid))
+            if (
+                full
+                and full.get("source") == "ISS"
+                and full.get("has_body")
+                and full.get("iss_id") == old.get("iss_id")
+                and full["published"] == old["published"]
+                and full["title"] == old["title"]
+                and (
+                    full.get("instrument") == "DEBT"
+                    or full.get("halt_symbols")
+                    or full.get("market_halt")
+                )
+            ):
+                db.execute(
+                    "UPDATE pending_iss SET resolved_by=? WHERE uid=?",
+                    (full["uid"], uid),
+                )
+            else:
+                active.append(old)
     feed["events"] = regular + active
     return feed
 
@@ -167,12 +211,24 @@ def review(folder, uid=None, evidence=None):
                 "UPDATE halts SET verified=?,evidence=? WHERE uid=? AND verified IS NULL",
                 (datetime.now(MSK).isoformat(), evidence.strip(), uid),
             )
+            if not row.rowcount:
+                row = db.execute(
+                    "UPDATE pending_iss SET resolved_by=? WHERE uid=? AND resolved_by IS NULL",
+                    (
+                        "operator "
+                        + datetime.now(MSK).isoformat()
+                        + " "
+                        + evidence.strip(),
+                        uid,
+                    ),
+                )
             if row.rowcount != 1:
                 raise ValueError("No matching unresolved halt")
         return [
             json.loads(r[0])
             for r in db.execute(
-                "SELECT payload FROM halts WHERE verified IS NULL ORDER BY uid"
+                "SELECT payload FROM halts WHERE verified IS NULL "
+                "UNION ALL SELECT payload FROM pending_iss WHERE resolved_by IS NULL"
             )
         ]
 
@@ -188,5 +244,26 @@ if __name__ == "__main__":
     parser.add_argument("--evidence")
     args = parser.parse_args()
     path = LAB / "reserve_v0136" if args.reserve else LAB
-    for event in review(path, args.verified_uid, args.evidence):
-        print(event["uid"], event["title"], event["source"])
+    if not (path / "news_study.sqlite").is_file():
+        parser.exit(
+            1, "Журнал новостей PAPER ещё не создан. Проверьте рабочую папку.\n"
+        )
+    items = review(path, args.verified_uid, args.evidence)
+    print("Нерешённых событий", len(items))
+    for event in items:
+        label = (
+            "Ожидание карточки"
+            if event.get("pending_detail")
+            else "Нужна ручная сверка"
+        )
+        print(
+            label,
+            datetime.fromtimestamp(event["published"], MSK).isoformat(),
+            event["source"],
+            event.get("iss_id", ""),
+        )
+        print(
+            event["title"],
+            "· текст получен" if event.get("has_body") else "· только заголовок",
+        )
+        print("UID", event["uid"])

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +52,13 @@ def report_data(feed):
             "duration_s": round(row["finished_at"] - row["checked_at"], 2),
             "age_hours": row["age_hours"],
         }
+        if name == "ISS" and reason == "MISSING_DETAIL":
+            report["sources"][name]["details"] = dict(
+                re.findall(
+                    r"\b(\d{1,14})=(HTTP_\d{3}|EMPTY_BODY|NO_ID|BLOCK|FORMAT|ID_MISMATCH|TITLE_MISMATCH|ROWS|AMBIGUOUS|LIMIT|READ|TIMEOUT|TLS_CERTIFICATE|DNS|CONNECT|RESET|TLS)\b",
+                    row["error"],
+                )
+            )
     return report
 
 
@@ -89,7 +97,7 @@ def run(text=None, report=None):
     stream = NewsStream(config())
     with ThreadPoolExecutor(8) as pool:
         feed = stream.collect(stream.schedule(pool, time.time(), wait=True), None)
-    print("PROJECT ALPHA V0142 · Разовая проверка новостей · PAPER")
+    print("PROJECT ALPHA V0143 · Разовая проверка новостей · PAPER")
     if report:
         try:
             report.parent.mkdir(exist_ok=True, parents=True)

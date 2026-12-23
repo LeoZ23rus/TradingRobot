@@ -23,6 +23,7 @@ from .news import MSK, effects, read_cache
 from .news_monitor import evaluate
 from .news_stream import NewsStream
 from .reserve import FUND, ReserveSignals, live_inputs, reserve_config
+from .strategy_lab import refresh as refresh_lab
 
 
 def save(path, obj):
@@ -91,6 +92,7 @@ def daily_input(path, folder, c, today, offline):
                 "asof": rank["asof"].iloc[0],
                 "defensive": False,
                 "challenger": research,
+                "_lab_input": data,
                 "stock_defensive": bool(model.stock_defensive[-1]),
                 "rows": rank.to_dict("index"),
             }
@@ -149,7 +151,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0142 NEWS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0143 LAB + ISS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -165,6 +167,7 @@ def consume(
     current = None
     print("PROJECT ALPHA | VIRTUAL ACCOUNT ONLY | Ctrl+C stops the loop", flush=True)
     daily_task = news_task = None
+    lab_task = lab_day = lab_status = None
     prior = None
     while True:
         now = int(time.time())
@@ -173,9 +176,30 @@ def consume(
             last_day = now
             current = today
             daily_task = pool.submit(daily_input, path, folder, c, today, offline)
+        if lab_task is not None and lab_task.done():
+            try:
+                lab_status = lab_task.result()
+            except Exception as exc:  # noqa: BLE001
+                # A failed experiment cannot interrupt risk monitoring.
+                lab_status = {"asof": lab_day, "error": type(exc).__name__}
+                lab_day = None
+            lab_task = None
         if daily_task is not None and (daily_task.done() or once or reconcile):
             signals, history_error = daily_task.result()
             daily_task = None
+            if signals:
+                inputs = signals.pop("_lab_input", None)
+                if (
+                    reserve
+                    and challenger
+                    and not (offline or once or reconcile)
+                    and inputs is not None
+                    and lab_task is None
+                    and lab_day != signals["asof"]
+                ):
+                    lab_day = signals["asof"]
+                    lab_status = {"asof": lab_day, "running": True}
+                    lab_task = pool.submit(refresh_lab, inputs, folder, c, today)
         if not offline and news_task is None:
             batch = stream.schedule(pool, time.time(), wait=once or reconcile)
             if batch:
@@ -260,6 +284,8 @@ def consume(
             news_errors=news["errors"]
             if news
             else ["OFFLINE" if offline else "WAITING"],
+            strategy_lab=lab_status,
+            iss_version=143,
             network_version=141,
             news_version=140,
             news_context_version=142,

@@ -23,6 +23,8 @@ LABELS = {
     "DISTRESS": "финансовые затруднения",
     "GEOPOLITICS": "геополитика",
     "HALT": "приостановка торгов",
+    "ISS_DETAIL_PENDING": "ожидается полная карточка ISS",
+    "VERIFY_ISS_SCOPE": "старая запись ISS без текста, проверьте масштаб остановки",
     "OPERATIONS": "операционный риск",
     "MACRO": "макроэкономика",
     "UNRESOLVED_RISK": "неоднозначное сообщение о риске",
@@ -135,10 +137,19 @@ def explain(status, now=None):
             or item.get("halt_symbols")
             or item.get("action") == "BLOCK_INSTRUMENT"
         )
+        if (
+            manual
+            and item.get("source") == "ISS"
+            and not item.get("has_body")
+            and not item.get("pending_detail")
+        ):
+            labels.append("VERIFY_ISS_SCOPE")
         target = drivers if market_driver else issuer_drivers
         target.append(
             {
                 "tickers": tickers,
+                "iss_id": _text(item.get("iss_id", ""), 14),
+                "pending_detail": bool(item.get("pending_detail")),
                 "source": _text(item.get("source", "UNKNOWN"), 36),
                 "title": _text(item.get("title") or "Заголовок отсутствует"),
                 "action": _text(item.get("action", "LEGACY_REVIEW"), 40),
@@ -179,6 +190,7 @@ def lines(report, limit=None):
             if report["reason"] not in {"MARKET_NEWS_OR_REVIEW", "TRADING_HALT"}
             else "Основания ограничения по рынку"
         )
+    drivers = sorted(drivers, key=lambda row: not row["verification_required"])
     rows = drivers[:limit]
     if limit is None:
         rows += report["issuer_drivers"]
@@ -187,9 +199,11 @@ def lines(report, limit=None):
             yield "Запреты по отдельным инструментам"
         tickers = (", ".join(row["tickers"]) + " · ") if row["tickers"] else ""
         yield f"{tickers}{row['source']} · {row['published_msk']} МСК · {row['title']}"
+        if row["iss_id"]:
+            yield f"  ISS № {row['iss_id']}"
         labels = ", ".join(LABELS.get(k, k) for k in row["flags"]) or row["action"]
         expiry = (
-            "требуется подтверждение возобновления"
+            "статус торгов требует проверки"
             if row["verification_required"]
             else "срок до " + row["expires_msk"] + " МСК"
         )

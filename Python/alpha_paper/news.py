@@ -196,6 +196,67 @@ def rss_items(data):
         yield key, title, stamp, body
 
 
+# Only these instrument headers lack any assertion of a market-wide halt.
+# A failed download still freezes PAPER until a matching full card arrives.
+GENERIC_NOTICES = {
+    "о приостановке торгов ценными бумагами",
+    "об исключении ценных бумаг из списка ценных бумаг, допущенных к торгам, и о прекращении торгов ценными бумагами",
+}
+
+
+class DetailError(ValueError):
+    """Safe code for the local connectivity report."""
+
+
+def detail_text(doc, key, title):
+    """Accept exactly one matching ISS document, never a list or another article."""
+    if not isinstance(doc, dict):
+        raise DetailError("FORMAT")
+    candidates = []
+    for block_name in ("sitenews", "content", "news"):
+        if block_name not in doc:
+            continue
+        block = doc[block_name]
+        columns = [x.lower() for x in block["columns"]]
+        if len(columns) != len(set(columns)) or len(block["data"]) != 1:
+            raise DetailError("ROWS")
+        row = dict(zip(columns, block["data"][0], strict=True))
+        if not any(field in row for field in ("id", "news_id")):
+            raise DetailError("NO_ID")
+        if any(str(row[k]) != key for k in ("id", "news_id") if k in row):
+            raise DetailError("ID_MISMATCH")
+        if row.get("title") and clean(row["title"]).casefold() != title.casefold():
+            raise DetailError("TITLE_MISMATCH")
+        for field in ("body", "text", "content"):
+            if row.get(field):
+                text = clean(row[field])
+                if text and text.casefold() != title.casefold():
+                    candidates.append(text)
+    if not candidates:
+        raise DetailError(
+            "EMPTY_BODY"
+            if any(k in doc for k in ("sitenews", "content", "news"))
+            else "BLOCK"
+        )
+    if len(set(candidates)) != 1:
+        raise DetailError("AMBIGUOUS")
+    return candidates[0]
+
+
+def fetch_detail(key, title):
+    if not re.fullmatch("[0-9]{1,14}", key):
+        raise DetailError("ID")
+    base = f"https://iss.moex.com/iss/sitenews/{key}.json"
+    try:
+        return detail_text(json.loads(download(base + "?iss.meta=off")), key, title)
+    except DetailError as exc:
+        if str(exc) not in {"EMPTY_BODY", "BLOCK", "NO_ID", "ROWS"}:
+            raise
+    # A schema-only retry at the canonical endpoint. Do not repeat network
+    # failures, rate limits, identity conflicts, or TLS errors here.
+    return detail_text(json.loads(download(base)), key, title)
+
+
 def fetch(item, *, backoff=None):
     source, url = item
     rows = []
@@ -203,7 +264,7 @@ def fetch(item, *, backoff=None):
         data = download(url)
         if source == "ISS":
             limit = 8
-            failures = 0
+            failures = []
             for key, title, at, body in iss_items(json.loads(data.decode("utf-8-sig"))):
                 if (
                     not body
@@ -212,19 +273,9 @@ def fetch(item, *, backoff=None):
                 ):
                     try:
                         if limit <= 0:
-                            raise ValueError("ISS detail limit")
+                            raise DetailError("LIMIT")
                         limit -= 1
-                        detail = json.loads(
-                            download(
-                                f"https://iss.moex.com/iss/sitenews/{key}.json?iss.meta=off"
-                            )
-                        )
-                        block = detail["sitenews"]
-                        keys = [s.lower() for s in block["columns"]]
-                        row = dict(zip(keys, block["data"][0], strict=True))
-                        if str(row["id"]) != key or not clean(row.get("body") or ""):
-                            raise ValueError("Missing ISS detail")
-                        body = clean(row["body"])
+                        body = fetch_detail(key, title)
                     except HTTPError as exc:
                         # Keep the still-useful heading, but stop ordering details
                         # if the origin is throttling or unavailable.
@@ -234,12 +285,37 @@ def fetch(item, *, backoff=None):
                             rows.append((key, title, at, body))
                             raise
                         exc.close()
-                        failures += 1
-                    except FAILURES:
-                        failures += 1
+                        failures.append(f"{key}=HTTP_{exc.code}")
+                    except FAILURES as exc:
+                        code = (
+                            str(exc)
+                            if isinstance(exc, DetailError)
+                            else transport.failure(exc)
+                        )
+                        if code == "ERROR":
+                            code = (
+                                "FORMAT"
+                                if isinstance(
+                                    exc,
+                                    (
+                                        ValueError,
+                                        TypeError,
+                                        KeyError,
+                                        AttributeError,
+                                        IndexError,
+                                    ),
+                                )
+                                else "READ"
+                            )
+                        failures.append(f"{key}={code}")
                 rows.append((key, title, at, body))
             if failures:
-                return source, rows, f"ISS details unavailable ({failures})"
+                return (
+                    source,
+                    rows,
+                    f"ISS details unavailable ({len(failures)}) "
+                    + " ".join(failures[:8]),
+                )
         else:
             rows.extend(rss_items(data))
         if not rows:
@@ -317,6 +393,7 @@ def combine(answers, previous, now):
         r["uid"]: r for r in (previous or {}).get("events", []) if r["expires"] > stamp
     }
     errors, warnings, count, health = {}, {}, {}, {}
+    completed = {}
     for name, rows, err in answers:
         count[name] = len(rows)
         age = None
@@ -340,6 +417,11 @@ def combine(answers, previous, now):
             uid = digest(name + "|" + key + "|" + story + "|" + body)
             if uid not in cache:
                 result = classify(title, body, name)
+                if name == "ISS" and re.fullmatch("[0-9]{1,14}", key):
+                    result["iss_id"] = key
+                    if not body and title.lower().rstrip(".") in GENERIC_NOTICES:
+                        result["pending_detail"] = True
+                        result["review_reasons"].append("ISS_DETAIL_PENDING")
                 cache[uid] = {
                     "uid": uid,
                     "story": story,
@@ -351,6 +433,14 @@ def combine(answers, previous, now):
                     "has_body": bool(body),
                     **result,
                 }
+            if (
+                name == "ISS"
+                and not err
+                and body
+                and title.lower().rstrip(".") in GENERIC_NOTICES
+            ):
+                pending = digest("ISS|" + key + "|" + story + "|")
+                completed[pending] = uid
             good.append(uid)
         if not err and (age is None or age > MAX_AGE.get(name, 36) * 3600):
             err = "Stale feed"
@@ -369,6 +459,7 @@ def combine(answers, previous, now):
         errors["MEDIA"] = "No fresh independent source"
     return {
         "version": 137,
+        "completed_details": completed,
         "asof": stamp,
         "errors": errors,
         "warnings": warnings,

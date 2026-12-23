@@ -376,6 +376,16 @@ def display(status):
         print("Резервные ленты", status["news_warnings"])
         if not status["news_errors"]:
             print("Предупреждение резервной ленты не блокирует связь с QUIK.")
+    lab = status.get("strategy_lab")
+    if lab:
+        if lab.get("running"):
+            print("D1 LAB · пересчёт на", lab["asof"])
+        elif lab.get("error"):
+            print("D1 LAB · расчёт недоступен", lab["error"])
+        else:
+            print(
+                f"D1 LAB · {lab['rules']} модели · {lab['evaluation_from']} — {lab['asof']} · разница с 93% SBMM {lab['edge_pp']:+.2f} п.п. | двойные издержки {lab['stress_edge_pp']:+.2f} п.п. | только исследование"
+            )
     if status.get("comparison"):
         for name, row in status["comparison"].items():
             print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}")
