@@ -151,12 +151,14 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0143 LAB + ISS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0144 PAPER + ISS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
     paid = account.audit(account.read())
-    comparisons = Comparisons(folder, c, challenger) if reserve else None
+    comparisons = (
+        Comparisons(folder, c, challenger, paired=challenger) if reserve else None
+    )
     feed = folder / "news.json"
     previous = read_cache(feed)
     news = None
@@ -285,6 +287,8 @@ def consume(
             if news
             else ["OFFLINE" if offline else "WAITING"],
             strategy_lab=lab_status,
+            paper_version=144,
+            execution_watch=comparisons.experiment if comparisons else None,
             iss_version=143,
             network_version=141,
             news_version=140,

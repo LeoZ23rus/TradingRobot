@@ -21,7 +21,7 @@ LAB = DATA / "paper_v0135"
 
 def config(path=SETTINGS):
     c = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    if "_reserve" in c or "_size_fund_only" in c:
+    if any(k in c for k in ("_reserve", "_size_fund_only", "_paced_v144")):
         raise ValueError("Reserve rules require a dedicated paper account")
     if c["mode"] != "PAPER":
         raise ValueError("Only PAPER is supported")

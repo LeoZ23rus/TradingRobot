@@ -205,10 +205,31 @@ def apply_fill(s, o, b, c, now, exposure, goal, room):
     }
 
 
+def next_clip(orders, asof, now, capacity):
+    """Only fully filled previous buys permit another clip on the same signal."""
+    group = [o for o in orders.values() if o["symbol"] == "SBMM" and o["asof"] == asof]
+    if len(group) >= 10 or any(
+        o["side"] != "buy"
+        or o["status"] != "FILLED"
+        or now - o.get("filled_at", now) < 300
+        for o in group
+    ):
+        return None, 0.0
+    left = capacity - sum(o["spent"] for o in group)
+    return f"{asof}|SBMM|PACE{len(group) + 1}", left
+
+
 def advance(s, tick, signals, news, c, now):
     """Only a subsequent distinct snapshot can fill a virtual limit order."""
     if c["mode"] != "PAPER" or c["capital"] != s["capital"]:
         raise ValueError("Virtual account/config mismatch")
+    paced = c.get("_paced_v144", False)
+    if paced and (
+        not c.get("_reserve")
+        or c.get("_size_fund_only")
+        or (signals and set(signals["rows"]) != {"SBMM"})
+    ):
+        raise ValueError("Pacing is restricted to the SBMM-only PAPER comparison")
     at = tick["at"]
     if (
         s["last"]
@@ -350,6 +371,8 @@ def advance(s, tick, signals, news, c, now):
                     stock_room(c, sym, s, books, exposure),
                 )
                 if fill:
+                    if paced and o["status"] == "FILLED":
+                        o["filled_at"] = now
                     fills.append(fill)
                     exposure += fill["units"] * b["bid"]
                     s["equity"] = s["cash"] + exposure
@@ -357,8 +380,13 @@ def advance(s, tick, signals, news, c, now):
                         reserved -= fill["units"] * fill["price"]
             continue
         oid = f"{signals['asof']}|{sym}"
+        capacity = target["median_turnover"] * c["max_adv_fraction"]
         if reason == "REDUCE_ONLY":
             oid += "|REDUCE"
+        elif paced and side == "buy" and sym == "SBMM":
+            oid, capacity = next_clip(s["orders"], signals["asof"], now, capacity)
+            if oid is None or capacity <= 0:
+                continue
         if oid in s["orders"] or goal == held or veto:
             continue
         # Skip small drift on existing holdings. Exits and hard limits take priority.
@@ -373,9 +401,7 @@ def advance(s, tick, signals, news, c, now):
         ):
             continue
         limit = b["ask"] if side == "buy" else b["bid"]
-        budget = min(
-            c["max_order_rub"], target["median_turnover"] * c["max_adv_fraction"]
-        )
+        budget = min(c["max_order_rub"], capacity)
         if side == "buy":
             budget = min(
                 budget,

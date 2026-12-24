@@ -241,7 +241,7 @@ def check(folder, samples=1, *, reserve=False, report=False):
 
 
 def paper_result(s, tick, c, now, paid):
-    """Break down account equity without estimating an unexecuted exit."""
+    """Keep the hypothetical liquidation cost separate from booked charges."""
     net = s["equity"] - s["capital"]
     marked = (
         not link_error(tick, now, c)
@@ -265,6 +265,9 @@ def paper_result(s, tick, c, now, paid):
             "gap": threshold / bid - 1 if bid else None,
         }
     return {
+        "net_if_exit": net - (s["equity"] - s["cash"]) * fill_rate(c, "sell")
+        if marked
+        else None,
         "thresholds": thresholds,
         "tariff": c.get("tariff_status", "UNKNOWN"),
         "net": net,
@@ -336,6 +339,10 @@ def display(status):
             print(
                 f"{holdings} | Открытые {result['open']:+,.2f} ₽ | Реализовано {result['realized']:+,.2f} ₽"
             )
+            if result.get("net_if_exit") is not None:
+                print(
+                    f"При продаже по лучшему спросу с расходами {result['net_if_exit']:+,.2f} ₽ | оценка без гарантии объёма"
+                )
             if result.get("thresholds"):
                 print("Цена выхода в ноль по модели PAPER | Тариф", result["tariff"])
                 for sym, row in result["thresholds"].items():
@@ -350,7 +357,7 @@ def display(status):
     limits = status.get("news_limits") or {}
     if limits:
         print(
-            "Новости V0142 | Запрет входа",
+            "Новости V0144 | Запрет входа",
             ", ".join(limits["blocked"]) or "—",
             "| Остановка",
             ", ".join(limits["halted"]) or "—",
@@ -388,7 +395,17 @@ def display(status):
             )
     if status.get("comparison"):
         for name, row in status["comparison"].items():
-            print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}")
+            extra = ""
+            if row.get("after_exit") is not None:
+                extra = f" | при выходе {row['after_exit']:,.2f} ₽ | заявок {row['working']} | {row['buy_veto'] or '—'}"
+            print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}" + extra)
+    watch = status.get("execution_watch")
+    if watch and watch.get("current"):
+        print(
+            f"SBMM · поэтапно минус одна заявка в день, с расходами выхода {watch['delta_rub']:+,.2f} ₽ | дней {watch['days']} | {watch['state']}"
+        )
+    elif watch:
+        print("Сравнение SBMM", watch["state"])
     if code in HINTS:
         print(HINTS[code])
     if status["d1_refresh_error"]:

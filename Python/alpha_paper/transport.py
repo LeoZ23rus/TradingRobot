@@ -44,7 +44,7 @@ _TIMEOUTS = (
     "TIMEOUT_NO_HTTP_STATUS",
 )
 _ISS = re.compile(
-    r"https://iss\.moex\.com/iss/(?:sitenews(?:/[0-9]{1,14})?\.json\?iss\.meta=off"
+    r"https://iss\.moex\.com/iss/(?:sitenews(?:/[0-9]{1,14})?\.json\?iss\.meta=off(?:&start=[0-9]{1,4})?"
     r"|engines/stock/markets/shares/securities/[A-Z0-9-]{1,11}/candles\.json\?"
     r"interval=24&from=[0-9-]+&till=[0-9-]+&start=[0-9]+&iss\.meta=off)"
 )

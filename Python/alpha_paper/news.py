@@ -23,7 +23,7 @@ from zipfile import ZipFile
 from Python import alpha_news_collect as rss
 
 from . import transport
-from .events import TICKERS, classify, clean
+from .events import SYSTEM_HALT, TICKERS, classify, clean
 
 __all__ = [
     "MSK",
@@ -229,6 +229,8 @@ def detail_text(doc, key, title):
             raise DetailError("TITLE_MISMATCH")
         for field in ("body", "text", "content"):
             if row.get(field):
+                if len(row[field]) > 30000:
+                    raise DetailError("TRUNCATED")
                 text = clean(row[field])
                 if text and text.casefold() != title.casefold():
                     candidates.append(text)
@@ -419,6 +421,30 @@ def combine(answers, previous, now):
                 result = classify(title, body, name)
                 if name == "ISS" and re.fullmatch("[0-9]{1,14}", key):
                     result["iss_id"] = key
+                    if (
+                        body
+                        and title.lower().rstrip(".") in GENERIC_NOTICES
+                        and (
+                            len(body) > 10000
+                            or SYSTEM_HALT.search(body.lower())
+                            or (
+                                result["instrument"] == "DEBT"
+                                and re.search(
+                                    r"\b(?:sbmm|паи|па[яе]ми|паев|расписк\w*|акции|акциями|etf|бпиф\w*)\b",
+                                    body.lower().replace("ё", "е"),
+                                )
+                            )
+                        )
+                    ):
+                        # A bond mention cannot settle a mixed or truncated notice.
+                        result.update(
+                            market_halt=True,
+                            system=True,
+                            review=True,
+                            action="MARKET_CAUTION",
+                            instrument="UNKNOWN",
+                        )
+                        result["review_reasons"].append("ISS_SCOPE_UNCLEAR")
                     if not body and title.lower().rstrip(".") in GENERIC_NOTICES:
                         result["pending_detail"] = True
                         result["review_reasons"].append("ISS_DETAIL_PENDING")
