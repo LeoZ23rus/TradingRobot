@@ -19,6 +19,7 @@ from .engine import Account, valid_book
 from .event_lab import refresh as refresh_events
 from .feeds import build_signals, update_d1
 from .forward import Comparisons, log_observation
+from .forward_study import refresh as record_study
 from .model import LAB, SETTINGS, SOURCE, config
 from .news import MSK, effects, read_cache
 from .news_monitor import evaluate
@@ -28,11 +29,26 @@ from .strategy_lab import refresh as refresh_strategies
 
 
 def refresh_lab(bars, folder, c, today):
-    report = refresh_strategies(bars, folder, c, today)
+    try:
+        report = refresh_strategies(bars, folder, c, today)
+    except Exception as exc:  # noqa: BLE001
+        report = {
+            "asof": str(today),
+            "error": type(exc).__name__,
+            "deployment_allowed": False,
+        }
     try:
         report["events"] = refresh_events(bars, folder, c, today)
     except Exception as exc:  # noqa: BLE001
         report["events"] = {"error": type(exc).__name__, "deployment_allowed": False}
+    if bars is not None:
+        try:
+            report["forward_v146"] = record_study(bars, folder, c, today)
+        except Exception as exc:  # noqa: BLE001
+            report["forward_v146"] = {
+                "error": type(exc).__name__,
+                "deployment_allowed": False,
+            }
     return report
 
 
@@ -161,7 +177,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0145 PAPER + ISS + EVENT LAB | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0146 PAPER + ISS + FORWARD LAB | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -297,7 +313,7 @@ def consume(
             if news
             else ["OFFLINE" if offline else "WAITING"],
             strategy_lab=lab_status,
-            paper_version=145,
+            paper_version=146,
             execution_watch=comparisons.experiment if comparisons else None,
             iss_version=143,
             network_version=141,

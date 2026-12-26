@@ -236,6 +236,87 @@ def commit_reviews(path, confirmed):
     return backup
 
 
+def inspect_cards(rows):
+    found = locate(rows)
+    report = []
+    bodies = {}
+    for uid, (_, _, obj) in sorted(rows.items(), key=lambda r: r[1][2]["published"]):
+        title = obj["title"]
+        when = datetime.fromtimestamp(obj["published"], news.MSK).isoformat()
+        record = {
+            "uid": uid,
+            "published": when,
+            "title": title,
+            "status": "NOT_FOUND",
+            "checked": datetime.now(news.MSK).isoformat(),
+        }
+        report.append(record)
+        if uid not in found:
+            continue
+        key = found[uid]
+        record.update(
+            id=key, url=f"https://iss.moex.com/iss/sitenews/{key}.json?iss.meta=off"
+        )
+        try:
+            body = news.fetch_detail(key, title)
+        except news.DetailError as exc:
+            record.update(status="INVALID_CARD", error=str(exc))
+            continue
+        except news.FAILURES as exc:
+            # No more requests to a potentially overloaded server this run.
+            record.update(status="UNAVAILABLE", error=type(exc).__name__)
+            break
+        codes, reason = review_scope(title, body)
+        record.update(
+            body_sha256=news.digest(body),
+            codes=codes,
+            status="AWAITING_REVIEW" if codes else "MANUAL_CHECK",
+        )
+        if reason:
+            record["reason"] = reason
+        bodies[uid] = body
+    done = {r["uid"] for r in report}
+    for uid, (_, _, obj) in rows.items():
+        if uid not in done:
+            report.append(
+                {
+                    "uid": uid,
+                    "published": datetime.fromtimestamp(
+                        obj["published"], news.MSK
+                    ).isoformat(),
+                    "title": obj["title"],
+                    "status": "NOT_CHECKED",
+                }
+            )
+    return report, bodies
+
+
+def show_summary(report):
+    print("Сводка ISS · каждое решение проверяется отдельно")
+    for i, r in enumerate(report, 1):
+        print(
+            f"{i}/{len(report)}",
+            r["published"],
+            "№",
+            r.get("id", "—"),
+            r["status"],
+            ", ".join(r.get("codes", [])) or "—",
+        )
+        if "reason" in r:
+            print(REASONS[r["reason"]] + ". Ограничение сохранено.")
+    print("Приостановка и прекращение торгов одного выпуска могут иметь разные номера.")
+    print(
+        "Сводка не снимает ограничений. Учитывайте другие события в CHECK_HALTS.cmd.",
+        flush=True,
+    )
+
+
+def save_scan(path, report):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(path)
+
+
 def run(folder, *, confirm=None):
     path = folder / "news_study.sqlite"
     if not path.is_file():
@@ -243,57 +324,81 @@ def run(folder, *, confirm=None):
             "Нет журнала PAPER. Распакуйте обновление рядом с рабочим START_RESERVE.cmd."
         )
     rows = read_rows(path)
-    print("V0145 · Сверка ISS · PAPER")
-    print("Заголовков ISS для поиска", len(rows), flush=True)
-    found = locate(rows)
-    report = []
-    confirmed = []
-    for uid, (table, raw, obj) in rows.items():
-        title = obj["title"]
-        when = datetime.fromtimestamp(obj["published"], news.MSK).isoformat()
-        record = {"uid": uid, "title": title, "published": when, "status": "NOT_FOUND"}
-        report.append(record)
-        print("\n", when, title)
-        if uid not in found:
-            print("Точное совпадение в архиве не найдено. Ограничение сохранено.")
-            continue
-        key = found[uid]
-        url = f"https://iss.moex.com/iss/sitenews/{key}.json?iss.meta=off"
-        print(url, flush=True)
-        record.update(id=key, url=url)
-        try:
-            body = news.fetch_detail(key, title)
-        except news.DetailError as exc:
-            print("Карточка не подтверждена", str(exc))
-            record.update(status="INVALID_CARD", error=str(exc))
-            continue
-        codes, reason = review_scope(title, body)
-        print(re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", body))
-        record.update(body_sha256=news.digest(body), codes=codes, status="MANUAL_CHECK")
-        if not codes:
-            record["reason"] = reason
-            print(REASONS[reason] + ". Ограничение сохранено.")
-            continue
-        print("Проверьте первоисточник и все коды", ", ".join(codes))
-        record["status"] = "AWAITING_REVIEW"
-        if (
-            confirm
-            and confirm(
-                f"Если решение касается только этих облигаций вне портфеля PAPER, введите {key}. Enter оставит запрет. "
-            ).strip()
-            == key
-        ):
-            record["status"] = "OPERATOR_CONFIRMED"
-            confirmed.append((uid, table, raw, record))
-    if confirmed:
-        print("Резервная копия", commit_reviews(path, confirmed))
-    target = folder / "ISS_REVIEW.json"
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(target)
-    print("Подтверждено", len(confirmed), "из", len(rows), "·", target)
     print(
-        "Проверьте CHECK_HALTS.cmd и дождитесь свежего опроса PAPER. Остальные ограничения действуют."
+        "V0146 · Сверка ISS · PAPER",
+        "· только чтение журнала" if confirm is None else "",
+    )
+    print("Заголовков ISS для поиска", len(rows), flush=True)
+    report, bodies = inspect_cards(rows)
+    target = folder / ("ISS_REVIEW.json" if confirm is not None else "ISS_SCAN.json")
+    save_scan(target, report)
+    show_summary(report)
+    count = 0
+    if any(r["status"] == "UNAVAILABLE" for r in report):
+        print(
+            "ISS недоступен. Проверка прервана до ввода номеров. Повторите позже. Все запреты сохранены."
+        )
+        return report
+    for i, r in enumerate(report, 1):
+        uid = r["uid"]
+        if uid not in bodies:
+            continue
+        print(f"\nДокумент {i}/{len(report)}", r["published"], r["title"])
+        print(r["url"], flush=True)
+        print(UNSAFE.sub(" ", bodies[uid]))
+        if not r["codes"] or confirm is None:
+            continue
+        key = r["id"]
+        print("Проверьте первоисточник и все коды", ", ".join(r["codes"]))
+        answer = confirm(
+            f"Если в решении только эти облигации вне портфеля PAPER, введите {key} и нажмите Enter. Пустой Enter оставит запрет. "
+        ).strip()
+        if answer != key:
+            print(
+                "Запрет сохранён."
+                if not answer
+                else "Номер не совпал. Запрет сохранён.",
+                flush=True,
+            )
+            continue
+        # Re-read from ISS after the operator has inspected the page. Never trust
+        # a stale report on disk and never reuse approval for a different decision.
+        try:
+            fresh = news.fetch_detail(key, r["title"])
+        except news.FAILURES as exc:
+            r.update(status="RECHECK_FAILED", error=type(exc).__name__)
+            save_scan(target, report)
+            print(
+                "Нет повторного подтверждения ISS. Запрет сохранён. Повторите сверку позже."
+            )
+            break
+        if fresh != bodies[uid] or bond_codes(r["title"], fresh) != r["codes"]:
+            r.update(status="CARD_CHANGED")
+            save_scan(target, report)
+            print("Текст изменился. Запрет сохранён. Проверьте последнюю редакцию.")
+            continue
+        table, raw, _ = rows[uid]
+        confirmed = {
+            **r,
+            "status": "OPERATOR_CONFIRMED",
+            "rechecked": datetime.now(news.MSK).isoformat(),
+        }
+        backup = commit_reviews(path, [(uid, table, raw, confirmed)])
+        r.update(confirmed)
+        count += 1
+        save_scan(target, report)
+        print(
+            "Подтверждение сохранено для №",
+            key,
+            "· в этой серии",
+            count,
+            "· резервная копия",
+            backup,
+            flush=True,
+        )
+    print("Подтверждено за этот запуск", count, "из", len(rows), "·", target)
+    print(
+        "Повторно запустите CHECK_HALTS.cmd и дождитесь свежего опроса PAPER. Остальные ограничения действуют."
     )
     return report
 
