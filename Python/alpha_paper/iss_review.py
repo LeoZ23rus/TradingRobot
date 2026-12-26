@@ -31,23 +31,60 @@ JOURNALS = {
 }
 
 
-def bond_codes(title, body):
-    """Offer review only for a complete set of explicit MOEX bond table rows."""
-    low = body.lower().replace("ё", "е")
+# Only remove the exact MOEX navigation label and press mailbox for scope checks.
+# Never discard arbitrary text after a calendar reference or a contact heading.
+CALENDAR = re.compile(
+    r"\(\s*см\.\s*торговый календарь\s*-\s*московская биржа\s*\|\s*рынки\s*\)"
+)
+PRESS = re.compile(r"(?<![\w.@-])pr@moex\.com(?![\w.-])")
+REGISTRATION = re.compile(
+    r"(?<=номер выпуска )\d[a-z0-9]{0,4}-\d{2,5}-\d{4,6}-t(?:-\d{3}p)?(?= от \d\d\.\d\d\.\d{4}\b)"
+)
+BOND_ROW = re.compile(
+    r"\s*[:–-]?\s*(?:(?:биржевые|государственные|неконвертируемые|документарные|бездокументарные|процентные|жилищные|ипотечные|дисконтные) ){0,8}облигации\b"
+)
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+REASONS = {
+    "FORMAT": "Неполный или слишком длинный текст",
+    "SCOPE": "Есть признаки других инструментов или общего решения",
+    "TICKER": "Обнаружен тикер из списка PAPER",
+    "EVENT": "Не подтверждён однозначный контекст выпуска облигаций",
+    "TABLE": "Число строк, кодов и ISIN не совпадает",
+    "NAME": "В таблице есть инструмент без явного наименования облигации",
+    "IDENTITY": "Торговый код и ISIN не подтверждены или нет основания решения",
+    "ISIN": "Нарушена контрольная цифра ISIN",
+    "EXTRA": "Есть лишние, повторные или относящиеся к акциям коды",
+}
+
+
+def valid_isin(value):
+    """ISO 6166 check digit. This only checks transcription, not security type."""
+    if not ISIN.fullmatch(value):
+        return False
+    digits = "".join(str(int(ch, 36)) for ch in value)
+    total = 0
+    for i, d in enumerate(reversed(digits)):
+        product = int(d) * (2 if i % 2 else 1)
+        total += product // 10 + product % 10
+    return total % 10 == 0
+
+
+def review_scope(title, body):
+    """A complete MOEX bond table can be shown for individual manual review."""
     if (
-        len(body) > 10000
-        or len(body) < 120
+        not 120 <= len(body) <= 10000
         or "..." in body
         or "…" in body
-        or SHARE.search(low)
-        or OTHER.search(
-            low.removesuffix("торговый календарь - московская биржа | рынки).")
-        )
-        or SYSTEM_HALT.search(low)
-        or re.search(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", body)
-        or set(re.findall(r"\b[A-Z0-9]+\b", body.upper())) & (TICKERS | {"SBMM"})
+        or UNSAFE.search(body)
     ):
-        return []
+        return [], "FORMAT"
+    low = body.lower().replace("ё", "е")
+    context = PRESS.sub(" ", CALENDAR.sub(" ", low))
+    if SHARE.search(context) or OTHER.search(context) or SYSTEM_HALT.search(context):
+        return [], "SCOPE"
+    tokens = set(re.findall(r"\b[A-Z0-9]+\b", REGISTRATION.sub(" ", context).upper()))
+    if tokens & (TICKERS | {"SBMM"}):
+        return [], "TICKER"
     result = news.classify(title, body, "ISS", use_model=False)
     if (
         result["instrument"] != "DEBT"
@@ -56,31 +93,40 @@ def bond_codes(title, body):
         or result["risk_symbols"]
         or result["claim"] != "REPORTED"
     ):
-        return []
+        return [], "EVENT"
     pieces = low.split(TITLE)[1:]
     if (
         not pieces
         or low.count("торговый код") != len(pieces)
         or low.count("isin") != len(pieces)
     ):
-        return []
+        return [], "TABLE"
     codes = []
     for row in pieces:
-        if not re.match(r"\s*[:–-]?\s*(?:биржевые |государственные )?облигации\b", row):
-            return []
+        if not BOND_ROW.match(row):
+            return [], "NAME"
         match = re.search(
             r"торговый код\s*:?\s*(ru[a-z0-9]{9}\d)\s+isin(?: код)?\s*:?\s*\1\b", row
         )
-        if not match or "основание принятия решения" not in row[match.end() :]:
-            return []
-        codes.append(match[1].upper())
+        if not match or not re.search(
+            r"основание принятия решения\s*:?\s*[а-я]{2,}", row[match.end() :]
+        ):
+            return [], "IDENTITY"
+        code = match[1].upper()
+        if not valid_isin(code):
+            return [], "ISIN"
+        codes.append(code)
     if (
         len(set(codes)) != len(codes)
         or set(codes) & ISINS.keys()
         or sorted(ISIN.findall(body.upper())) != sorted(codes * 2)
     ):
-        return []
-    return codes
+        return [], "EXTRA"
+    return codes, None
+
+
+def bond_codes(title, body):
+    return review_scope(title, body)[0]
 
 
 def read_rows(path):
@@ -197,6 +243,7 @@ def run(folder, *, confirm=None):
             "Нет журнала PAPER. Распакуйте обновление рядом с рабочим START_RESERVE.cmd."
         )
     rows = read_rows(path)
+    print("V0145 · Сверка ISS · PAPER")
     print("Заголовков ISS для поиска", len(rows), flush=True)
     found = locate(rows)
     report = []
@@ -220,11 +267,12 @@ def run(folder, *, confirm=None):
             print("Карточка не подтверждена", str(exc))
             record.update(status="INVALID_CARD", error=str(exc))
             continue
-        codes = bond_codes(title, body)
+        codes, reason = review_scope(title, body)
         print(re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", " ", body))
         record.update(body_sha256=news.digest(body), codes=codes, status="MANUAL_CHECK")
         if not codes:
-            print("Охват требует отдельной сверки. Ограничение сохранено.")
+            record["reason"] = reason
+            print(REASONS[reason] + ". Ограничение сохранено.")
             continue
         print("Проверьте первоисточник и все коды", ", ".join(codes))
         record["status"] = "AWAITING_REVIEW"

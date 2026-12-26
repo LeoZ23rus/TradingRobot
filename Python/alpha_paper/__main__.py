@@ -16,6 +16,7 @@ from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 from .adaptive_lab import update_challenger
 from .diagnose import describe, display, paper_result, read_tick
 from .engine import Account, valid_book
+from .event_lab import refresh as refresh_events
 from .feeds import build_signals, update_d1
 from .forward import Comparisons, log_observation
 from .model import LAB, SETTINGS, SOURCE, config
@@ -23,7 +24,16 @@ from .news import MSK, effects, read_cache
 from .news_monitor import evaluate
 from .news_stream import NewsStream
 from .reserve import FUND, ReserveSignals, live_inputs, reserve_config
-from .strategy_lab import refresh as refresh_lab
+from .strategy_lab import refresh as refresh_strategies
+
+
+def refresh_lab(bars, folder, c, today):
+    report = refresh_strategies(bars, folder, c, today)
+    try:
+        report["events"] = refresh_events(bars, folder, c, today)
+    except Exception as exc:  # noqa: BLE001
+        report["events"] = {"error": type(exc).__name__, "deployment_allowed": False}
+    return report
 
 
 def save(path, obj):
@@ -151,7 +161,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0144 PAPER + ISS | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0145 PAPER + ISS + EVENT LAB | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -287,7 +297,7 @@ def consume(
             if news
             else ["OFFLINE" if offline else "WAITING"],
             strategy_lab=lab_status,
-            paper_version=144,
+            paper_version=145,
             execution_watch=comparisons.experiment if comparisons else None,
             iss_version=143,
             network_version=141,

@@ -357,7 +357,7 @@ def display(status):
     limits = status.get("news_limits") or {}
     if limits:
         print(
-            "Новости V0144 | Запрет входа",
+            "Новости V0145 | Запрет входа",
             ", ".join(limits["blocked"]) or "—",
             "| Остановка",
             ", ".join(limits["halted"]) or "—",
@@ -392,6 +392,13 @@ def display(status):
         else:
             print(
                 f"D1 LAB · {lab['rules']} модели · {lab['evaluation_from']} — {lab['asof']} · разница с 93% SBMM {lab['edge_pp']:+.2f} п.п. | двойные издержки {lab['stress_edge_pp']:+.2f} п.п. | только исследование"
+            )
+        experiment = lab.get("events")
+        if experiment and experiment.get("error"):
+            print("NEWS LAB V0145 · расчёт недоступен", experiment["error"])
+        elif experiment:
+            print(
+                f"NEWS LAB V0145 · проверено прогнозов {experiment['n']} | сообщений из PAPER {experiment['live_stories']} | прогнозов после архива {experiment['local_n']} | {experiment['state']} | разница с 93% SBMM {experiment['edge_pp']:+.2f} п.п. | только исследование"
             )
     if status.get("comparison"):
         for name, row in status["comparison"].items():

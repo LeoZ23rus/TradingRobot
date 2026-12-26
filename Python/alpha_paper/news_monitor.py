@@ -10,6 +10,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
+from .event_features import encode
 from .model import costs
 from .news import MSK
 
@@ -24,6 +25,8 @@ def connect(folder):
         uid TEXT PRIMARY KEY, payload TEXT NOT NULL, verified TEXT, evidence TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS pending_iss(
         uid TEXT PRIMARY KEY, payload TEXT NOT NULL, resolved_by TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS features_v145(
+        story TEXT PRIMARY KEY, symbol TEXT NOT NULL, observed REAL NOT NULL, bits INTEGER NOT NULL)""")
     return db
 
 
@@ -37,6 +40,19 @@ def observe(folder, feed, c):
                 or record["published"] > record["received"]
             ):
                 continue
+            # One headline orientation per story, receipt time, and no stored article text.
+            # No label fitted on future price data enters these indicators.
+            item = (
+                encode(record["title"], record["source"])
+                if record.get("title")
+                else None
+            )
+            if item is not None:
+                symbol, bits = item
+                db.execute(
+                    "INSERT OR IGNORE INTO features_v145 VALUES(?,?,?,?)",
+                    (record["story"], symbol, record["received"], bits),
+                )
             for symbol in record["symbols"]:
                 db.execute(
                     "INSERT OR IGNORE INTO observations VALUES(?,?,?,?,?,?,?,?,?,?)",

@@ -61,7 +61,7 @@ def allocations(cl, adv, rule, c, multiplier):
     return weight.where(first[:, None].repeat(len(cl.columns), axis=1)).ffill()
 
 
-def replay(op, cl, adv, plan, c, multiplier, delay):
+def replay(op, cl, adv, plan, c, multiplier, delay, *, evaluation_from="2024-01-01"):
     # Prior information only. Missing opens cannot trade, missing marks carry forward.
     buy, sell = [v * multiplier / 1e4 for v in costs(c)]
     if max(buy, sell) >= 1 or delay < 1:
@@ -71,9 +71,9 @@ def replay(op, cl, adv, plan, c, multiplier, delay):
     yesterday = cl.ffill().shift().to_numpy()
     turnover = adv.shift().to_numpy()
     weights = plan.shift(delay).to_numpy()
-    held = np.zeros(len(FUNDS), dtype=np.int64)
+    held = np.zeros(len(op.columns), dtype=np.int64)
     cash = c["capital"]
-    start = op.index.searchsorted("2024-01-01")
+    start = op.index.searchsorted(evaluation_from)
     path = []
     trades = 0
     paid = 0.0
