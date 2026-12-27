@@ -62,7 +62,7 @@ def simulate(tmp_path, setup, steps, now=None):
         function message(m) error(m) end
         os.time=function() return epoch end
         io.lines=function() return string.gmatch("SBER","%w+") end
-        io.open=function() return {write=function(self,...) events[i]=table.concat({...}) return true end,
+        io.open=function(path,mode) if mode=="r" then return nil end return {write=function(self,...) events[i]=table.concat({...}) return true end,
                                    close=function() return true end} end
         os.remove=function() end
         os.rename=function() return true end

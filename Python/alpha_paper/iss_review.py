@@ -325,7 +325,7 @@ def run(folder, *, confirm=None):
         )
     rows = read_rows(path)
     print(
-        "V0146 · Сверка ISS · PAPER",
+        "V0147 · Сверка ISS · PAPER",
         "· только чтение журнала" if confirm is None else "",
     )
     print("Заголовков ISS для поиска", len(rows), flush=True)
@@ -396,6 +396,7 @@ def run(folder, *, confirm=None):
             backup,
             flush=True,
         )
+        print("Осталось заголовков ISS для сверки", len(read_rows(path)), flush=True)
     print("Подтверждено за этот запуск", count, "из", len(rows), "·", target)
     print(
         "Повторно запустите CHECK_HALTS.cmd и дождитесь свежего опроса PAPER. Остальные ограничения действуют."

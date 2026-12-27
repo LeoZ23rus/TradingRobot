@@ -1,4 +1,4 @@
--- Project Alpha V0139. Public quotes only. No login, account or order functions.
+-- Project Alpha V0147. Public quotes only. No login, account or order functions.
 local root = getScriptPath() .. "\\..\\TradingRobotData\\paper_v0135\\"
 local running, changed, owned, subscribed = true, {}, {}, {}
 local online, generation, nextCheck = false, 0, 0
@@ -193,6 +193,61 @@ local function book(sym,stamp)
     return table.concat({sym,at,lot,b,bq,a,aq},";"),"OK"
 end
 
+-- Windows may refuse to unlink a file open in another process, and
+-- os.rename does not replace it. Keep the last publication untouched.
+-- Only finalized .txt files are visible to Python, never the .tmp files.
+local lastSlot=nil
+
+local function existingSlot()
+    local newest,selected=-1,0
+    for i=1,3 do
+        local f=io.open(root.."snapshot."..i..".txt","r")
+        if f then
+            local header=f:read("*l")
+            f:close()
+            local stamp=header and tonumber(header:match("^ALPHA_V0147;(%d+);"))
+            if stamp and stamp>newest then newest,selected=stamp,i end
+        end
+    end
+    return selected
+end
+
+local function writeSlot(slot,body)
+    local name=root.."snapshot."..slot
+    local tmp,dest=name..".tmp",name..".txt"
+    local f,err=io.open(tmp,"w")
+    if not f then return nil,err end
+    local written,problem=f:write(body)
+    local closed,closeError=f:close()
+    if not written or not closed then
+        os.remove(tmp)
+        return nil,problem or closeError
+    end
+    local removed,why,code=os.remove(dest)
+    -- ENOENT (2) is normal for a new slot.
+    if not removed and code and code~=2 then
+        os.remove(tmp)
+        return nil,why
+    end
+    local ok,reason=os.rename(tmp,dest)
+    if not ok then os.remove(tmp) end
+    return ok,reason
+end
+
+local function publish(body)
+    if lastSlot==nil then lastSlot=existingSlot() end
+    local errors={}
+    for offset=1,3 do
+        local slot=(lastSlot+offset-1)%3+1
+        if slot~=lastSlot then
+            local ok,err=writeSlot(slot,body)
+            if ok then lastSlot=slot return end
+            errors[#errors+1]=slot.." "..tostring(err)
+        end
+    end
+    error("no writable snapshot slot: "..table.concat(errors,", "))
+end
+
 local function snapshot(list)
     local connected,raw=connection()
     if not connected and online then reset() end
@@ -224,18 +279,12 @@ local function snapshot(list)
             serverdate,servertime,change="","",""
         end
     end
-    local header=table.concat({"ALPHA_V0139",stamp or os.time(),connected and 1 or 0,serverdate,servertime,change,
+    local header=table.concat({"ALPHA_V0147",stamp or os.time(),connected and 1 or 0,serverdate,servertime,change,
         raw,states.SBER or "OFF",states.SBMM or "OFF",count,#list,
         fundClass,indexClass,fundMatches,indexMatches,
         table.concat(connected and indexData or {"","","","OFF",""},";")},";")
     table.insert(rows,1,header)
-    local tmp,dest=root.."snapshot.tmp",root.."snapshot.txt"
-    local f=assert(io.open(tmp,"w"))
-    assert(f:write(table.concat(rows,"\n"),"\nEND\n"))
-    assert(f:close())
-    -- Windows rename does not overwrite. Python tolerates a short replace gap.
-    os.remove(dest)
-    assert(os.rename(tmp,dest))
+    publish(table.concat(rows,"\n").."\nEND\n")
 end
 
 function main()
@@ -253,7 +302,7 @@ function main()
     while running do
         local ok,err=pcall(snapshot,list)
         if not ok and os.time()-lastError>=30 then
-            message("Alpha V0139 feed error: "..tostring(err),3)
+            message("Alpha V0147 feed error: "..tostring(err),3)
             lastError=os.time()
         end
         sleep(2000)

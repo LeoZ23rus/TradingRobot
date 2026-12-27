@@ -285,6 +285,9 @@ def test_local_report_only_includes_feed(tmp_path, monkeypatch, capsys):
     import json
 
     simulate(tmp_path, NATIVE, 1, NOW)
+    # Simulate the V0139 single-file exporter after upgrading Python.
+    old_file = tmp_path / "snapshot.txt"
+    old_file.write_bytes(old_file.read_bytes().replace(b"ALPHA_V0147;", b"ALPHA_V0139;"))
     monkeypatch.setattr(diagnose.time, "time", lambda: NOW)
     result = diagnose.check(tmp_path, reserve=True, report=True)
     assert result == json.loads(

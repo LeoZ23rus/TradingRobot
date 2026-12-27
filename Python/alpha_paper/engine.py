@@ -54,7 +54,7 @@ def valid_index(tick, now, c):
     move = tick.get("index")
     if not isinstance(move, (float, int)) or not math.isfinite(move):
         return False
-    if tick.get("bridge") != "ALPHA_V0139":
+    if tick.get("bridge") not in ("ALPHA_V0139", "ALPHA_V0147"):
         return True
     stamp = tick.get("index_at")
     return (

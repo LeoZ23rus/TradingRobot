@@ -55,6 +55,7 @@ def describe(tick, now, c):
         k: tick.get(k)
         for k in (
             "bridge",
+            "snapshot_file",
             "connection_result",
             "subscribed",
             "requested",
@@ -151,6 +152,8 @@ def details(info):
         if version == "V0135":
             version = "старый формат V0135–V0137"
         msg = f"Lua {version} | Снимок {info['age_seconds']:.1f} с"
+        if info.get("snapshot_file"):
+            msg += f" | {info['snapshot_file']}"
         if info.get("connection_result"):
             msg += f" | isConnected() {info['connection_result']}"
         if info.get("requested"):
@@ -187,7 +190,7 @@ def details(info):
                     )
         elif not info["imoex"]:
             parts.append(
-                "IMOEX — для проверки полей запустите Lua V0139 из этой же папки."
+                "IMOEX — для проверки полей запустите Lua V0147 из этой же папки."
             )
         if len(info.get("blockers", [])) > 1:
             parts.append(

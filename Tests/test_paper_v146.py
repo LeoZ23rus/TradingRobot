@@ -55,7 +55,11 @@ def notices(folder, monkeypatch):
     last.pop("iss_id")
     news_monitor.reconcile_halts(folder, feed)
     orig = legacy(folder, "107384")
-    second = legacy(folder, "20", WHEN + timedelta(hours=6))
+    second = legacy(folder, "107401", WHEN + timedelta(hours=6, minutes=4, seconds=13))
+    assert (
+        second["uid"]
+        == "d74b439d46196a6065ffa2e1b294855313b66b753bedae29b3f35f8898a21d24"
+    )
     assert (
         orig["uid"]
         == "f382401a9a54f9409d107778a05ae2e03d47af1ee770e8f87ff61480568fb5dd"
@@ -66,7 +70,7 @@ def notices(folder, monkeypatch):
     )
     items = [
         (orig, "107384", FIRST),
-        (second, "20", MORTGAGE),
+        (second, "107401", MORTGAGE),
         (last, "107449", LEASING),
     ]
     listing = page()
@@ -100,7 +104,7 @@ def test_read_only_scan_and_commit_individually(tmp_path, monkeypatch):
     before = (tmp_path / "news_study.sqlite").read_bytes()
     report = iss_review.run(tmp_path)
     assert (tmp_path / "news_study.sqlite").read_bytes() == before
-    assert [r["id"] for r in report] == ["107384", "20", "107449"]
+    assert [r["id"] for r in report] == ["107384", "107401", "107449"]
     assert [r["codes"] for r in report] == [
         ["RU000A10DK80"],
         ["RU000A0ZYL89"],
@@ -140,7 +144,7 @@ def test_crash_after_commit_does_not_release_second_or_undo_first(
 def test_card_change_and_outage_fail_closed(tmp_path, monkeypatch, change):
     docs = notices(tmp_path, monkeypatch)
     if change == "preflight":
-        docs["20"] = TimeoutError()
+        docs["107401"] = TimeoutError()
 
     def reply(prompt):
         assert change != "preflight"

@@ -57,7 +57,15 @@ def save(path, obj):
     tmp.write_text(
         json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
-    tmp.replace(path)
+    # A diagnostic reader can have status.json or news.json open on Windows.
+    for delay in (0.025, 0.05, 0.1, None):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if delay is None:
+                raise
+            time.sleep(delay)
 
 
 def daily_input(path, folder, c, today, offline):
@@ -177,7 +185,7 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0146 PAPER + ISS + FORWARD LAB | V0141 NET | V0139 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0147 PAPER + ISS + FORWARD LAB | V0141 NET | V0147 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
@@ -313,7 +321,7 @@ def consume(
             if news
             else ["OFFLINE" if offline else "WAITING"],
             strategy_lab=lab_status,
-            paper_version=146,
+            paper_version=147,
             execution_watch=comparisons.experiment if comparisons else None,
             iss_version=143,
             network_version=141,
@@ -349,7 +357,15 @@ def consume(
             review=account.review(),
         )
         log_observation(account.db, tick, summary, now, bool(fills), c)
-        save(folder / "status.json", summary)
+        try:
+            save(folder / "status.json", summary)
+        except PermissionError as exc:
+            # The committed ledger remains authoritative. Don't kill the quote loop.
+            print(
+                "STATUS_NOT_SAVED · Закройте файл status.json. Старый отчёт неактуален.",
+                exc,
+                flush=True,
+            )
         if fills or once or reconcile or now % 30 < 2 or prior != s["reason"]:
             display(summary)
             prior = s["reason"]

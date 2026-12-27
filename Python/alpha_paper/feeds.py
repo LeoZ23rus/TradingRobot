@@ -70,11 +70,45 @@ def _index_report(tick, details, change):
     )
 
 
+SLOTS = ("snapshot.1.txt", "snapshot.2.txt", "snapshot.3.txt")
+
+
+def _publication(path):
+    """Order committed slots by the producer clock. Never reuse an older
+    connected book when the newest record is offline or fails validation.
+    """
+    slots = {}
+    if path.name == "snapshot.txt":
+        for name in SLOTS:
+            candidate = path.with_name(name)
+            try:
+                raw = candidate.read_bytes()
+            except FileNotFoundError:
+                continue
+            header = raw.partition(b"\n")[0].split(b";", 2)
+            if (
+                len(header) != 3
+                or header[0] != b"ALPHA_V0147"
+                or not header[1].isdigit()
+            ):
+                raise ValueError("Invalid snapshot header in " + name)
+            slots[name] = (int(header[1]), raw)
+    if not slots:
+        return path.name, path.read_text(encoding="ascii")
+    newest = max(stamp for stamp, _ in slots.values())
+    names = [name for name, (stamp, _) in slots.items() if stamp == newest]
+    if len(names) != 1:
+        raise ValueError("Conflicting QUIK snapshots. Run one Lua script only.")
+    name = names[0]
+    return name, slots[name][1].decode("ascii")
+
+
 def snapshot(path, now):
-    # QLua on Windows unlinks the previous file just before replacing it.
+    # Retry short Windows sharing violations and the legacy replace gap.
     for attempt in range(3):
         try:
-            lines = path.read_text(encoding="ascii").splitlines()
+            filename, raw = _publication(path)
+            lines = raw.splitlines()
             break
         except (FileNotFoundError, PermissionError):
             if attempt == 2:
@@ -87,6 +121,7 @@ def snapshot(path, now):
         "ALPHA_V0135",
         "ALPHA_V0138",
         "ALPHA_V0139",
+        "ALPHA_V0147",
     ):
         raise ValueError("Unexpected format")
     tick = {
@@ -95,10 +130,11 @@ def snapshot(path, now):
         "books": {},
         "index": None,
         "bridge": version,
+        "snapshot_file": filename,
     }
-    if version in ("ALPHA_V0138", "ALPHA_V0139"):
+    if version in ("ALPHA_V0138", "ALPHA_V0139", "ALPHA_V0147"):
         raw, sber, sbmm, subscribed, total, *extra = details
-        if version == "ALPHA_V0139":
+        if version in ("ALPHA_V0139", "ALPHA_V0147"):
             _index_report(tick, extra, change)
         elif extra:
             raise ValueError("Unexpected bridge fields")
@@ -140,7 +176,7 @@ def snapshot(path, now):
             "ask": float(ask),
             "ask_lots": float(aq),
         }
-    if version in ("ALPHA_V0138", "ALPHA_V0139") and (
+    if version in ("ALPHA_V0138", "ALPHA_V0139", "ALPHA_V0147") and (
         len(tick["books"]) > tick["subscribed"]
         or any(
             (key in tick["books"]) != (value == "OK")
