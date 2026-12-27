@@ -416,6 +416,18 @@ def display(status):
             if row.get("after_exit") is not None:
                 extra = f" | при выходе {row['after_exit']:,.2f} ₽ | заявок {row['working']} | {row['buy_veto'] or '—'}"
             print(f"  {name}   {row['equity']:,.2f} ₽   {row['reason']}" + extra)
+    experiment = (status.get("comparison") or {}).get("grid_1603")
+    if experiment:
+        if not experiment["matched"]:
+            print("V0148 · история пары не совпадает. Сравнение отключено.")
+        elif not experiment["targets_available"]:
+            print("V0148 · ожидание исходных данных для сравнения.")
+        elif "delta_rub" in experiment:
+            print(
+                f"V0148 · №1603 минус контроль SBMM с учётом выхода {experiment['delta_rub']:+,.2f} ₽ · только PAPER"
+            )
+        else:
+            print("V0148 · нет синхронной оценки двух виртуальных портфелей.")
     watch = status.get("execution_watch")
     if watch and watch.get("current"):
         print(

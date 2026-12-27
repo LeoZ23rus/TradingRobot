@@ -7,6 +7,7 @@ import sqlite3
 import time
 from datetime import datetime
 
+from . import grid_shadow
 from .clock import in_window, link_error
 from .engine import Account, fill_rate, valid_book
 from .news import MSK
@@ -58,7 +59,7 @@ def ridge_shadow(signals):
 
 
 class Comparisons:
-    def __init__(self, folder, c, challenger=False, *, paired=False):
+    def __init__(self, folder, c, challenger=False, *, paired=False, grid=False):
         if not c.get("_reserve") or c["mode"] != "PAPER":
             raise ValueError("Isolated reserve accounts only")
         self.items = {}
@@ -70,6 +71,8 @@ class Comparisons:
             names.append("scaled_ridge_v137")
         if paired:
             names.extend([SINGLE, PACED])
+        if grid:
+            names.extend([grid_shadow.TRIAL, grid_shadow.CONTROL])
         for name in names:
             rules = {**c, "_size_fund_only": name.startswith("scaled_")}
             if name == PACED:
@@ -77,6 +80,7 @@ class Comparisons:
             account = Account(folder / f"{name}.sqlite", rules)
             account.audit(account.read())
             self.items[name] = account
+        self.grid_matched = grid and grid_shadow.matched(self.items)
         if paired:
             # A missing half of an existing pair invalidates the comparison.
             for name in (SINGLE, PACED):
@@ -159,10 +163,19 @@ class Comparisons:
     def process(self, tick, signals, news, now, reconcile):
         passive = benchmark(signals)
         result = {}
+        trial = (
+            grid_shadow.view(signals, self.items[grid_shadow.TRIAL].c)
+            if self.grid_matched
+            else None
+        )
         for name, a in self.items.items():
             view = passive if name.endswith("passive") else signals
             if name == "scaled_ridge_v137":
                 view = ridge_shadow(signals)
+            if name == grid_shadow.TRIAL:
+                view = trial
+            if name == grid_shadow.CONTROL and not trial:
+                view = None
             s, _ = a.process(
                 tick,
                 view,
@@ -183,6 +196,13 @@ class Comparisons:
                     "last",
                 )
             }
+            if name in (grid_shadow.TRIAL, grid_shadow.CONTROL):
+                result[name]["liquidation"] = grid_shadow.mark(
+                    s, tick, now, a.c, reconcile
+                )
+                result[name]["vetoes"] = s.get("vetoes", {})
+                result[name]["matched"] = self.grid_matched
+                result[name]["targets_available"] = bool(trial)
             if name in (SINGLE, PACED):
                 # Value at bid less estimated exit costs, even while positions remain open.
                 b = tick.get("books", {}).get(FUND)
@@ -207,6 +227,13 @@ class Comparisons:
                     o["status"] in {"PENDING", "PARTIAL", "UNKNOWN"}
                     for o in s["orders"].values()
                 )
+        if trial and not reconcile:
+            left, right = (
+                result[name]["liquidation"]
+                for name in (grid_shadow.TRIAL, grid_shadow.CONTROL)
+            )
+            if left is not None and right is not None:
+                result[grid_shadow.TRIAL]["delta_rub"] = left - right
         if PACED in result:
             try:
                 self.experiment = self.observe_pair(result, tick, now)

@@ -89,7 +89,7 @@ def rebalance(m, t, weights, held, cash, c, buy, sell, limited, fund):
     return bought - sold, spent + proceeds, spent * buy + proceeds * sell
 
 
-def replay(m, plans, c, start, scenario, *, limited=False, stop=None):
+def replay(m, plans, c, start, scenario, *, limited=False, stop=None, capture=True):
     multi, lag = SCENARIOS[scenario]
     n_assets = len(m.symbols)
     fund = m.symbols.get_loc(FUND)
@@ -135,7 +135,7 @@ def replay(m, plans, c, start, scenario, *, limited=False, stop=None):
             paid += fee
             turnover += gross
             fills += np.count_nonzero(delta, axis=1)
-            if limited:
+            if limited and capture:
                 for i, j in zip(*np.nonzero(delta), strict=True):
                     units = delta[i, j]
                     price = m.open[t, j]

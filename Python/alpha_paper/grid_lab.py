@@ -6,6 +6,7 @@ import argparse
 import json
 import sqlite3
 import time
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -16,14 +17,15 @@ from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
 from .event_lab import ARCHIVE, read_features
 from .evidence import comparison
+from .grid_challenge import CHALLENGER, CUT, followup
 from .grid_replay import SCENARIOS, metrics, replay, select
-from .grid_signals import SPECS, SPEC_NAMES, TEST, label, make_grid
+from .grid_signals import SPEC_NAMES, SPECS, TEST, label, make_grid
 from .model import LAB, SOURCE, config, costs
 from .news import MSK
 from .reserve import combined
 from .strategy_lab import BUNDLE, save_report
 
-FINAL = ("sbmm93", "frozen", "adaptive")
+FINAL = ("sbmm93", "frozen", "adaptive", "posthoc_1603")
 FOLDER = LAB / "reserve_v0136"
 OUTPUT = LAB / "grid_v0148"
 
@@ -106,7 +108,7 @@ def select_plans(m, plans, c, test):
         if frozen is None:
             raise ValueError("Expected January evaluation")
         w = plans[t]
-        finalists[t] = np.stack((w[0], w[frozen], w[picks].mean(axis=0)))
+        finalists[t] = np.stack((w[0], w[frozen], w[picks].mean(axis=0), w[CHALLENGER]))
     return frozen, table, log, finalists
 
 
@@ -153,19 +155,19 @@ def screen(m, plans, c, test, table):
     return results
 
 
-def constrained(m, plans, c, test):
+def constrained(m, plans, c, test, names=FINAL):
     output = {}
     curves = pd.DataFrame(index=m.dates[test:])
     records = []
     for name in SCENARIOS:
         r = replay(m, plans, c, test, name, limited=True)
         total, dd = metrics(r.nav)
-        data = pd.DataFrame(r.nav, columns=FINAL, index=curves.index)
+        data = pd.DataFrame(r.nav, columns=names, index=curves.index)
         curves[data.add_prefix(name + "_").columns] = data
         yearly = data.groupby(data.index.year).last()
         ann = 100 * (yearly / yearly.shift().fillna(c["capital"]) - 1)
         case = {}
-        for i, key in enumerate(FINAL):
+        for i, key in enumerate(names):
             case[key] = {
                 "net_pct": float(total[i]),
                 "net_rub": float(r.nav[-1, i] - c["capital"]),
@@ -198,11 +200,69 @@ def constrained(m, plans, c, test):
             "cost",
         ],
     )
-    trades["strategy"] = trades.strategy.map(dict(enumerate(FINAL)))
+    trades["strategy"] = trades.strategy.map(dict(enumerate(names)))
     return output, curves, trades
 
 
-def evaluate(data, events, c):
+def concentration(m, finalists, c, test):
+    """Remove each selected stock separately. Transfer its weight to SBMM."""
+    j = m.symbols.get_loc("SBMM")
+    stocks = [
+        i
+        for i in range(len(m.symbols))
+        if i != j and any(w[3, i] > 0 for w in finalists.values())
+    ]
+    if not stocks:
+        return {}
+    targets = {}
+    for t, w in finalists.items():
+        x = np.tile(w[3], (len(stocks) + 1, 1))
+        x[0] = w[0]
+        for k, i in enumerate(stocks, 1):
+            x[k, j] += x[k, i]
+            x[k, i] = 0
+        targets[t] = x
+    report = {}
+    for name in SCENARIOS:
+        run = replay(m, targets, c, test, name, limited=True, capture=False)
+        total, dd = metrics(run.nav)
+        report[name] = {
+            str(m.symbols[i]): {
+                "edge_pp": float(total[k] - total[0]),
+                "net_pct": float(total[k]),
+                "dd_pct": float(dd[k]),
+            }
+            for k, i in enumerate(stocks, 1)
+        }
+    return report
+
+
+def post_archive(m, plans, finalists, c):
+    if CUT not in m.dates or m.dates[-1] <= CUT:
+        return {"state": "WAITING_FOR_NEW_DATA", "cut": str(CUT.date())}, None, None
+    split = int(m.dates.get_loc(CUT))
+    selected = {
+        t: np.stack([w[0], w[CHALLENGER], finalists[t][2]])
+        for t, w in plans.items()
+        if t in finalists
+    }
+    selected[split] = selected[max(t for t in selected if t <= split)]
+    stats, nav, trades = constrained(
+        m, selected, c, split, ("sbmm93", "challenger", "adaptive")
+    )
+    return (
+        {
+            "state": "HISTORICAL_EXTENSION",
+            "first_open": str(m.dates[split + 1].date()),
+            "sessions": len(m.dates) - split - 1,
+            "scenarios": stats,
+        },
+        nav,
+        trades,
+    )
+
+
+def evaluate(data, events, c, *, extended=False, output=None):
     if c["capital"] != 1e6:
         raise ValueError("Registered PAPER experiment uses 1,000,000 RUB")
     m, plans, training = make_grid(data, events, c)
@@ -215,6 +275,15 @@ def evaluate(data, events, c):
     )
     direct, nav, trades = constrained(m, finalists, c, test)
     results = screen(m, plans, c, test, table)
+    extra, post_nav, post_trades = post_archive(m, plans, finalists, c)
+    if post_nav is not None and output is not None:
+        write_csv(output / "extension_nav.csv", post_nav, True)
+        write_csv(output / "extension_trades.csv", post_trades, False)
+    challenge = None
+    if extended:
+        lookup, challenge = followup(m, plans, c)
+        if output is not None:
+            write_csv(output / "execution_grid.csv", lookup, True)
     weights = []
     for t, book in finalists.items():
         for i, row in enumerate(book):
@@ -245,10 +314,18 @@ def evaluate(data, events, c):
         "frozen_rule": label(frozen),
         "selection_log": choices,
         "screen": results,
+        "without_symbol": concentration(m, finalists, c, test),
+        "followup": challenge,
+        "locked_challenger": {
+            "id": CHALLENGER,
+            "rule": label(CHALLENGER),
+            "selected_after_test": True,
+        },
+        "extension": extra,
         "constrained": direct,
         "training": training,
         "weights": weights,
-        "last_candidate": weights[-1],
+        "last_candidate": weights[-2],
     }
     return report, table, nav, trades
 
@@ -266,8 +343,100 @@ def read_inputs(path, fund, archive, folder=None):
     return bars, events, meta
 
 
-def run(path, fund, archive, output, folder=None):
-    data, events, meta = read_inputs(path, fund, archive, folder)
+def write_csv(path, frame, index):
+    tmp = path.with_suffix(".tmp")
+    frame.to_csv(tmp, index=index)
+    tmp.replace(path)
+
+
+def join_fund(seed, live, end):
+    if set(live.symbol) != {"SBMM"} or seed.market_date.max() != CUT:
+        raise ValueError("Unexpected SBMM source")
+    if live.market_date.max() != end or end <= CUT:
+        raise ValueError(
+            "Дождитесь согласованных закрытий SBMM и акций после 07.07.2026"
+        )
+    old = seed.set_index("market_date").close.tail(5)
+    check = live.set_index("market_date").close.reindex(old.index)
+    if not np.allclose(check, old, rtol=1e-6, atol=1e-8):
+        raise ValueError("Не совпали пять контрольных закрытий SBMM на стыке архивов")
+    return pd.concat([seed, live[live.market_date > CUT]], ignore_index=True)
+
+
+def cached_inputs(path, fund, archive, folder):
+    cache = folder / "extended.csv"
+    if cache.is_file():
+        if (folder / "source.sha256").read_text().strip() != sources.digest(path):
+            raise ValueError("Cached equity history belongs to another archive")
+        path = cache
+    stocks, meta = sources.load(path)
+    seed, _ = sources.load(fund)
+    local, info = sources.load(folder / "sbmm_d1.csv")
+    ref = join_fund(seed, local, stocks.market_date.max())
+    events, received = read_features(archive, folder)
+    meta.update(
+        fund_sha256=sources.digest(fund),
+        extended_fund_sha256=info["sha256"],
+        event_sha256=sources.digest(archive),
+        archive_end=events.attrs["archive_end"],
+        paper_event_rows=received,
+        archive_rows=len(events) - received,
+        archive_gap="2024-12-17..2025-10-31",
+    )
+    return (
+        pd.concat(
+            [stocks, ref[ref.market_date.isin(stocks.market_date)]], ignore_index=True
+        ),
+        events,
+        meta,
+    )
+
+
+def log_first(output, report, now):
+    # One immutable prospective snapshot per input day. No backdating.
+    if report["deployment_allowed"] is not False or now.tzinfo is None:
+        raise ValueError("Invalid research clock or permissions")
+    through = report["through"]
+    if not 1 <= (now.date() - datetime.fromisoformat(through).date()).days <= 5:
+        return "STALE"
+    snapshot = {
+        k: report[k]
+        for k in (
+            "inputs",
+            "last_candidate",
+            "locked_challenger",
+            "extension",
+            "deployment_allowed",
+        )
+    }
+    with closing(sqlite3.connect(output / "research.sqlite")) as db, db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS decisions(day TEXT PRIMARY KEY, recorded TEXT, data TEXT)"
+        )
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute(
+            "SELECT 1 FROM decisions WHERE day>? OR recorded>? LIMIT 1",
+            (through, now.isoformat()),
+        ).fetchone():
+            raise ValueError("Clock or input rollback")
+        n = db.execute(
+            "INSERT OR IGNORE INTO decisions VALUES(?,?,?)",
+            (
+                through,
+                now.isoformat(),
+                json.dumps(snapshot, sort_keys=True, allow_nan=False),
+            ),
+        ).rowcount
+    return "RECORDED" if n else "ALREADY_RECORDED"
+
+
+def run(path, fund, archive, output, folder=None, *, extended=False):
+    output.mkdir(parents=True, exist_ok=True)
+    data, events, meta = (
+        cached_inputs(path, fund, archive, folder)
+        if folder
+        else read_inputs(path, fund, archive)
+    )
     if data.market_date.max().date() >= datetime.now(MSK).date():
         raise ValueError("Incomplete candle")
     print(
@@ -277,17 +446,18 @@ def run(path, fund, archive, output, folder=None):
         data.market_date.max().date(),
         flush=True,
     )
-    report, table, nav, trades = evaluate(data, events, config())
+    report, table, nav, trades = evaluate(
+        data, events, config(), extended=extended, output=output
+    )
     report["inputs"] = meta
-    output.mkdir(parents=True, exist_ok=True)
+    if folder:
+        report["journal"] = log_first(output, report, datetime.now(MSK))
     for filename, frame, index in [
         ("grid", table, True),
         ("nav", nav, True),
         ("receipts", trades, False),
     ]:
-        tmp = output / (filename + ".tmp")
-        frame.to_csv(tmp, index=index)
-        tmp.replace(output / (filename + ".csv"))
+        write_csv(output / (filename + ".csv"), frame, index)
     save_report(output / "report.json", report)
     print("Проверка", report["test_first_open"], "—", report["through"])
     print(
@@ -307,4 +477,88 @@ def run(path, fund, archive, output, folder=None):
         "Ретроспективный максимум не выбирает стратегию. Допуск к заявкам закрыт.",
         output,
     )
+    print(
+        "№1603 выбран после просмотра обоих периодов. Результат требует новой проверки."
+    )
+    if report["followup"]:
+        candidate = report["followup"]
+        print(
+            "Дополнительный отбор после просмотра истории · кандидат",
+            candidate["id"],
+            "· прошли",
+            candidate["qualified"],
+        )
+    ext = report["extension"]
+    if ext.get("scenarios"):
+        print(
+            "Проверка на продолжении истории с",
+            ext["first_open"],
+            "· отдельный старт из денег ·",
+            report["journal"],
+        )
+        for scenario, case in ext["scenarios"].items():
+            print(
+                scenario,
+                f"№{CHALLENGER} {case['challenger']['net_pct']:+.2f}% · к SBMM {case['challenger']['edge_pp']:+.2f} п.п. · адаптивная к SBMM {case['adaptive']['edge_pp']:+.2f} п.п.",
+            )
     return report
+
+
+def update_once(mode, output, previous=None):
+    local = mode in {"paper", "watch"}
+    folder = FOLDER if local else None
+    if local:
+        source = FOLDER / "extended.csv"
+        signature = tuple(
+            (p.stat().st_mtime_ns, p.stat().st_size)
+            for p in (source if source.exists() else SOURCE, FOLDER / "sbmm_d1.csv")
+        )
+        if signature == previous:
+            return previous
+    else:
+        signature = None
+    run(SOURCE, BUNDLE, ARCHIVE, output, folder, extended=mode == "full")
+    return signature
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--mode", choices=("archive", "full", "paper", "watch"), default="archive"
+    )
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    previous = None
+    while True:
+        try:
+            previous = update_once(
+                args.mode, args.output or OUTPUT / args.mode, previous
+            )
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            ArithmeticError,
+            KeyError,
+            sqlite3.Error,
+            np.linalg.LinAlgError,
+        ) as exc:
+            if args.mode != "watch":
+                raise SystemExit(
+                    f"Расчёт прерван. Проверьте исходные файлы. {exc}"
+                ) from exc
+            print(
+                "Ожидание согласованной истории PAPER. Старые отчёты не обновлены.",
+                exc,
+                flush=True,
+            )
+        if args.mode != "watch":
+            return
+        time.sleep(300)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("Исследование остановлено.")

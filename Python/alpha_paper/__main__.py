@@ -13,6 +13,7 @@ from pathlib import Path
 
 from Research.PROJECT_ALPHA_DAILY_PORTFOLIO_V0134 import sources
 
+from . import grid_shadow
 from .adaptive_lab import update_challenger
 from .diagnose import describe, display, paper_result, read_tick
 from .engine import Account, valid_book
@@ -154,10 +155,20 @@ def run(
     offline=False,
     reserve=False,
     challenger=False,
+    grid148=False,
 ):
     with ThreadPoolExecutor(10) as pool:
         return consume(
-            path, folder, settings, once, reconcile, offline, pool, reserve, challenger
+            path,
+            folder,
+            settings,
+            once,
+            reconcile,
+            offline,
+            pool,
+            reserve,
+            challenger,
+            grid148,
         )
 
 
@@ -171,7 +182,10 @@ def consume(
     pool,
     reserve=False,
     challenger=False,
+    grid148=False,
 ):
+    if grid148 and not reserve:
+        raise ValueError("Grid comparison requires --reserve")
     if challenger and not reserve:
         raise ValueError("Challenger requires --reserve")
     c = config(settings)
@@ -185,13 +199,15 @@ def consume(
         folder.mkdir(exist_ok=True)
         c = reserve_config(c)
         print(
-            "V0147 PAPER + ISS + FORWARD LAB | V0141 NET | V0147 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
+            "V0148 PAPER + ISS + FORWARD LAB | V0141 NET | V0147 QUIK | SEPARATE PAPER ACCOUNT | CORE39 + SBMM | Target <= 93%",
             flush=True,
         )
     account = Account(folder / "paper.sqlite", c)
     paid = account.audit(account.read())
     comparisons = (
-        Comparisons(folder, c, challenger, paired=challenger) if reserve else None
+        Comparisons(folder, c, challenger, paired=challenger, grid=grid148)
+        if reserve
+        else None
     )
     feed = folder / "news.json"
     previous = read_cache(feed)
@@ -225,6 +241,11 @@ def consume(
             daily_task = None
             if signals:
                 inputs = signals.pop("_lab_input", None)
+                if inputs is not None and grid148:
+                    try:
+                        signals["grid148"] = grid_shadow.monthly(inputs, c)
+                    except (ValueError, IndexError, KeyError, ArithmeticError) as e:
+                        print("GRID148 · нет сигнала для сравнения", str(e), flush=True)
                 if (
                     reserve
                     and challenger
@@ -321,7 +342,8 @@ def consume(
             if news
             else ["OFFLINE" if offline else "WAITING"],
             strategy_lab=lab_status,
-            paper_version=147,
+            paper_version=148,
+            grid148=(signals or {}).get("grid148") if grid148 else None,
             execution_watch=comparisons.experiment if comparisons else None,
             iss_version=143,
             network_version=141,
@@ -389,6 +411,9 @@ if __name__ == "__main__":
         "--challenger",
         action="store_true",
         help="Additional isolated V0137 research paper account",
+    )
+    p.add_argument(
+        "--grid148", action="store_true", help="Isolated 1603 vs SBMM PAPER comparison"
     )
     p.add_argument("--reconcile", action="store_true")
     p.add_argument(
